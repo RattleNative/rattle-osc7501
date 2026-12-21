@@ -1,5 +1,6 @@
 //! OSC 7501 reports, feature detection, stream scanning, and terminal records.
 
+mod base64;
 mod decode;
 mod encode;
 mod model;

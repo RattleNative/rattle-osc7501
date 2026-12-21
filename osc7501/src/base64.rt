@@ -1,0 +1,37 @@
+//! One standard Base64 block. The text codec handles padding and UTF-8.
+#[total]
+pub(crate) fn symbol(n: u8) -> u8
+    ensures { result ≡ specs.base64.symbol n }
+{
+    if n < 26 { return 65 + n; }
+    if n < 52 { return 71 + n; }
+    if n < 62 { return n - 4; }
+    if n == 62 { 43 } else { 47 }
+}
+
+#[total]
+pub(crate) fn digit(b: u8) -> u8
+    ensures { result ≡ specs.base64.digit b }
+{
+    if b >= 65 && b <= 90 { return b - 65; }
+    if b >= 97 && b <= 122 { return b - 71; }
+    if b >= 48 && b <= 57 { return b + 4; }
+    if b == 43 { return 62; }
+    if b == 47 { 63 } else { 64 }
+}
+
+#[total]
+pub(crate) fn split(a: u8, b: u8, c: u8) -> (u8, u8, u8, u8)
+    ensures { result ≡ specs.base64.split a b c }
+    ensures range { (result.0 < 64) × (result.1 < 64) × (result.2 < 64) × (result.3 < 64) }
+{
+    (a / 4, a % 4 * 16 + b / 16, b % 16 * 4 + c / 64, c % 64)
+}
+
+#[total]
+pub(crate) fn join(w: u8, x: u8, y: u8, z: u8) -> Option<(u8, u8, u8)>
+    ensures { result ≡ cond (ltb w 64 && ltb x 64 && ltb y 64 && ltb z 64) (Some (specs.base64.join w x y z)) None }
+{
+    if w >= 64 || x >= 64 || y >= 64 || z >= 64 { return None; }
+    Some((w * 4 + x / 16, x % 16 * 16 + y / 4, y % 4 * 64 + z))
+}

@@ -1,0 +1,29 @@
+-- Standard Base64 alphabet. 64 marks an invalid input character.
+from RattleGenerated.Prelude use
+    cond, eqb, leb, ltb, ℕ, ◌&&◌, ◌+◌, ◌-◌, ◌<◌, ◌≡◌, ◌*◌, ◌/◌, ◌%◌
+
+abbrev pub symbol : ℕ → ℕ
+symbol n = cond (ltb n 26) (65 + n)
+          (cond (ltb n 52) (71 + n)
+          (cond (ltb n 62) (n - 4)
+          (cond (eqb n 62) 43 47)))
+
+abbrev pub digit : ℕ → ℕ
+digit b = cond (leb 65 b && leb b 90) (b - 65)
+         (cond (leb 97 b && leb b 122) (b - 71)
+         (cond (leb 48 b && leb b 57) (b + 4)
+         (cond (eqb b 43) 62 (cond (eqb b 47) 63 64))))
+
+pub alphabet_roundtrip : (n : ℕ) → n < 64 → digit (symbol n) ≡ n
+alphabet_roundtrip n bound = grind
+
+-- Work in natural numbers so arithmetic overflow is a separate obligation.
+abbrev pub split : ℕ → ℕ → ℕ → ℕ × ℕ × ℕ × ℕ
+split a b c = (a / 4, a % 4 * 16 + b / 16, b % 16 * 4 + c / 64, c % 64)
+
+abbrev pub join : ℕ → ℕ → ℕ → ℕ → ℕ × ℕ × ℕ
+join w x y z = (w * 4 + x / 16, x % 16 * 16 + y / 4, y % 4 * 64 + z)
+
+pub block_roundtrip : (a b c : ℕ) → a < 256 → b < 256 → c < 256 →
+    let q = split a b c in join q.0 q.1 q.2 q.3 ≡ (a, b, c)
+block_roundtrip a b c ha hb hc = grind
