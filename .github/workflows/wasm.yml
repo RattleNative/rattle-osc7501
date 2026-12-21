@@ -19,10 +19,12 @@ jobs:
           node-version: 24
       - run: rustup target add wasm32-unknown-unknown
       - run: wasm/check.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: osc7501-wasm
+          if-no-files-found: error
           path: |
             build/protocol.wasm
             wasm/protocol.mjs
+            wasm/README.md
             LICENSE
