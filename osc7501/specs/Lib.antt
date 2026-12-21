@@ -1,5 +1,5 @@
 from RattleGenerated.Prelude use
-    Bool, List, [], cond, eqb, false, leb, length, ltb, ℕ, ◌&&◌, ◌+◌, ◌||◌, ◌∷◌, ◌*◌, ◌-◌
+    Bool, List, [], cond, eqb, false, true, leb, length, ltb, ℕ, ◌&&◌, ◌+◌, ◌||◌, ◌∷◌, ◌*◌, ◌-◌
 
 -- ASCII [A-Za-z0-9_.+-]
 abbrev pub allowed : ℕ → Bool
@@ -27,3 +27,12 @@ decimal n (b ∷ rest) =
 
 abbrev pub percent : List ℕ → ℕ
 percent xs = cond (eqb (length xs) 0) 101 (decimal 0 xs)
+
+abbrev pub matches_path : List ℕ → List ℕ → Bool
+matches_path [] [] = true
+matches_path [] (c ∷ _) = eqb c 47
+matches_path (_ ∷ _) [] = false
+matches_path (a ∷ xs) (b ∷ ys) = eqb a b && matches_path xs ys
+
+abbrev pub subtree : List ℕ → List ℕ → Bool
+subtree id parent = eqb (length parent) 0 || matches_path parent id

@@ -1,8 +1,8 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.osc7501.crate.given use valid_id-given, percent-given
-from Rattle.osc7501.specs use path, valid, decimal, percent as percentage
+from Rattle.osc7501.crate.given use valid_id-given, percent-given, in_subtree-given
+from Rattle.osc7501.specs use path, valid, decimal, percent as percentage, subtree, matches_path
 from RattleGenerated.Prelude use ◌≡◌, ◌≤◌
 
 abbrev pub valid_id {𝓁} : valid_id-given {𝓁, _}
@@ -14,4 +14,9 @@ valid_id = record {
 abbrev pub percent {𝓁} : percent-given {𝓁, _}
 percent = record {
     loop-b = λ now. (now.value ≤ 100) × (decimal now.value now.b-iterator ≡ percentage now.input.now);
+}
+
+abbrev pub in_subtree {𝓁} : in_subtree-given {𝓁, _}
+in_subtree = record {
+    loop-b = λ now. matches_path now.b-iterator now.tail.now ≡ subtree now.id.now now.parent.now;
 }

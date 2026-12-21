@@ -23,16 +23,7 @@ impl Default for Store {
 }
 
 fn within(id: Option<&str>, ancestor: Option<&str>) -> bool {
-    let Some(parent) = ancestor else {
-        return true;
-    };
-    let Some(path) = id else {
-        return false;
-    };
-    match path.strip_prefix(parent) {
-        Some(rest) => rest.is_empty() || rest.starts_with('/'),
-        None => false,
-    }
+    crate::in_subtree(id.unwrap_or("").as_bytes(), ancestor.unwrap_or("").as_bytes())
 }
 
 impl Store {

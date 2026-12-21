@@ -65,3 +65,32 @@ pub use store::{Event, Store};
 
 mod scan;
 pub use scan::{Output, Scanner};
+
+/// Include the parent itself and paths separated from it by a slash.
+/// Empty slices here represent the root after wire validation.
+#[total]
+pub fn in_subtree(id: &[u8], parent: &[u8]) -> bool
+    ensures { result ≡ specs.subtree id.now parent.now }
+{
+    if parent.is_empty() { return true; }
+    let mut tail = id;
+    for &b in parent {
+        let Some((&head, rest)) = tail.split_first() else { return false; };
+        if head != b { return false; }
+        tail = rest;
+    }
+    match tail.split_first() {
+        None => true,
+        Some((&head, _)) => head == b'/',
+    }
+}
+
+#[test]
+fn path_boundaries() {
+    assert!(in_subtree(b"a", b""));
+    assert!(in_subtree(b"a", b"a"));
+    assert!(in_subtree(b"a/b/c", b"a"));
+    assert!(!in_subtree(b"ab", b"a"));
+    assert!(!in_subtree(b"a", b"a/b"));
+    assert!(!in_subtree(b"b", b"a"));
+}
