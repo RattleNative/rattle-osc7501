@@ -54,3 +54,13 @@ progress_roundtrip n bound = grind
 abbrev pub updated {ℓ} : {A : Type ℓ} → List A → ℕ → Option ℕ → A → List A
 updated rows cap (Some i) row = (take i rows ++ drop (i + 1) rows) ++ [ row ]
 updated rows cap None row = cond (eqb (length rows) cap) (take 0 rows ++ drop 1 rows) rows ++ [ row ]
+
+-- The longest fixed fields, separators, prefix, and ST occupy 72 bytes.
+-- Model padded standard Base64 with four symbols per started triple.
+abbrev pub padded_size : ℕ → ℕ
+padded_size n = ((n + 2) / 3) * 4
+
+pub canonical_report_bound : (id app title msg : ℕ) →
+    id ≤ 128 → app ≤ 32 → title ≤ 192 → msg ≤ 2048 →
+    72 + id + app + padded_size title + padded_size msg ≤ 3220
+canonical_report_bound id app title msg hi ha ht hm = grind

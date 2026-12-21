@@ -189,3 +189,24 @@ fn reply_limits_include_framing() {
         Err(Error::Limit)
     );
 }
+
+#[test]
+fn largest_canonical_report() {
+    let msg = Message::Report(Report {
+        state: State::Blocked,
+        id: Some(("a".repeat(32) + "/").repeat(3) + &"d".repeat(29)),
+        kind: Some(Kind::Permission),
+        progress: Some(100),
+        app: Some("a".repeat(32)),
+        title: Some("t".repeat(MAX_TITLE)),
+        msg: Some("m".repeat(MAX_MSG)),
+    });
+    for end in [Terminator::St, Terminator::Bel] {
+        let wire = encode(&msg, end).unwrap();
+        assert_eq!(wire.len(), 3218 + end.bytes().len());
+        assert_eq!(
+            crate::decode(&wire, crate::Direction::ToTerminal),
+            Ok((msg.clone(), end))
+        );
+    }
+}
