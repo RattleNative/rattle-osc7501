@@ -128,3 +128,12 @@ fn canonical_percentages() {
         }
     }
 }
+
+/// Saturate at the first over-limit length for both supported terminators.
+#[total]
+fn count_body(n: usize) -> usize
+    ensures { result ≡ specs.stream.count n }
+    ensures bound { result ≤ 4089 }
+{
+    if n <= 4088 { n + 1 } else { 4089 }
+}

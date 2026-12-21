@@ -1,5 +1,7 @@
 from RattleGenerated.Prelude use
     Bool, List, [], cond, eqb, false, true, leb, length, ltb, ℕ, ◌&&◌, ◌+◌, ◌||◌, ◌∷◌, ◌*◌, ◌-◌, ◌/◌, ◌%◌, ◌≤◌, ◌≡◌, Option, Some, None, take, drop, ◌++◌
+pub mod Stream
+pub use Rattle.osc7501.specs.Stream as stream
 pub mod Store
 pub use Rattle.osc7501.specs.Store as store
 pub mod Base64

@@ -57,62 +57,66 @@ impl Scanner {
         let mut events = Vec::new();
         let mut bytes = Vec::new();
         for &b in chunk {
-            // DCS, SOS, PM, and APC payloads are opaque through ST or cancellation.
-            if self.opaque {
-                bytes.push(b);
-                if (self.escape && b == b'\\') || matches!(b, 0x18 | 0x1a) {
-                    self.reset();
-                } else {
-                    self.escape = b == 0x1b;
-                }
-                continue;
-            }
-            if self.matched == PREFIX.len() {
-                if self.escape {
-                    if b == b'\\' {
-                        flush(&mut events, &mut bytes);
-                        events.push(self.complete(Terminator::St));
-                        continue;
-                    }
-                    // An ESC without a backslash starts another escape sequence.
-                    self.reset();
-                    self.matched = 1;
-                } else {
-                    match b {
-                        7 => {
-                            flush(&mut events, &mut bytes);
-                            events.push(self.complete(Terminator::Bel));
-                        }
-                        0x18 | 0x1a => self.reset(),
-                        0x1b => self.escape = true,
-                        _ => {
-                            // Ignored C0 controls still count toward the frame limit.
-                            if self.wire_len <= Terminator::Bel.max_body() {
-                                self.wire_len += 1;
-                                if b >= 0x20 && self.wire_len <= Terminator::Bel.max_body() {
-                                    self.body.push(b);
-                                }
-                            }
-                        }
-                    }
-                    continue;
-                }
-            }
-            if b == PREFIX[self.matched] {
-                self.matched += 1;
-            } else {
-                bytes.extend_from_slice(&PREFIX[..self.matched]);
-                self.opaque = self.matched == 1 && matches!(b, b'P' | b'X' | b'^' | b'_');
-                if b == 0x1b {
-                    self.matched = 1;
-                } else {
-                    self.matched = 0;
-                    bytes.push(b);
-                }
-            }
+            self.step(b, &mut events, &mut bytes);
         }
         flush(&mut events, &mut bytes);
         events
+    }
+
+    // Chunk boundaries only flush passthrough bytes. All protocol state
+    // changes happen here, once per byte, in input order.
+    fn step(&mut self, b: u8, events: &mut Vec<Output>, bytes: &mut Vec<u8>) {
+        // DCS, SOS, PM, and APC payloads are opaque through ST or cancellation.
+        if self.opaque {
+            bytes.push(b);
+            if (self.escape && b == b'\\') || matches!(b, 0x18 | 0x1a) {
+                self.reset();
+            } else {
+                self.escape = b == 0x1b;
+            }
+            return;
+        }
+        if self.matched == PREFIX.len() {
+            if self.escape {
+                if b == b'\\' {
+                    flush(events, bytes);
+                    events.push(self.complete(Terminator::St));
+                    return;
+                }
+                // An ESC without a backslash starts another escape sequence.
+                self.reset();
+                self.matched = 1;
+            } else {
+                match b {
+                    7 => {
+                        flush(events, bytes);
+                        events.push(self.complete(Terminator::Bel));
+                    }
+                    0x18 | 0x1a => self.reset(),
+                    0x1b => self.escape = true,
+                    _ => {
+                        // Ignored C0 controls still count toward the frame limit.
+                        self.wire_len = crate::count_body(self.wire_len);
+                        if b >= 0x20 && self.wire_len <= Terminator::Bel.max_body() {
+                            self.body.push(b);
+                        }
+                    }
+                }
+                return;
+            }
+        }
+        if b == PREFIX[self.matched] {
+            self.matched += 1;
+        } else {
+            bytes.extend_from_slice(&PREFIX[..self.matched]);
+            self.opaque = self.matched == 1 && matches!(b, b'P' | b'X' | b'^' | b'_');
+            if b == 0x1b {
+                self.matched = 1;
+            } else {
+                self.matched = 0;
+                bytes.push(b);
+            }
+        }
     }
 
     /// At EOF, release a partial prefix and discard an incomplete OSC 7501.
@@ -170,4 +174,26 @@ fn overlapping_prefix_keeps_the_first_escape() {
             )
         ]
     );
+}
+
+#[test]
+fn saturation_and_eof_boundaries() {
+    assert_eq!(crate::count_body(usize::MAX), 4089);
+    for end in [Terminator::St, Terminator::Bel] {
+        for extra in [0, 1] {
+            let mut scanner = Scanner::new(Direction::ToTerminal);
+            let mut body = b"state=idle:x=".to_vec();
+            body.resize(end.max_body() + extra, b'x');
+            assert!(scanner.feed(PREFIX).is_empty());
+            assert!(scanner.feed(&body).is_empty());
+            let events = scanner.feed(end.bytes());
+            assert_eq!(events.len(), 1);
+            let Output::Sequence(ref result, actual) = events[0] else {
+                panic!()
+            };
+            assert_eq!(result.is_ok(), extra == 0);
+            assert_eq!(actual, end);
+            assert!(scanner.finish().is_empty());
+        }
+    }
 }

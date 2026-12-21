@@ -1,0 +1,23 @@
+from std.List use append_assoc
+from RattleGenerated.Prelude use List, [], cond, leb, ℕ, ◌++◌, ◌+◌, ◌∷◌, ◌≡◌, refl
+
+-- Saturate one byte past the longest legal body, even for unbounded input.
+abbrev pub count : ℕ → ℕ
+count n = cond (leb n 4088) (n + 1) 4089
+
+-- An ordered trace has one state transition per byte. Adjacent passthrough
+-- bytes are viewed as individual events before the adapter coalesces them.
+mod _ {S E : Type 0} (step : S → ℕ → S × List E) where
+  abbrev pub run : S → List ℕ → S × List E
+  run s [] = (s, [])
+  run s (b ∷ tail) =
+    let first = step s b in
+    let rest = run first.0 tail in
+    (rest.0, first.1 ++ rest.1)
+
+  pub chunks : (s : S) (xs ys : List ℕ) →
+    let left = run s xs in let right = run left.0 ys in
+    run s (xs ++ ys) ≡ (right.0, left.1 ++ right.1)
+  chunks s [] ys = refl
+  chunks s (b ∷ tail) ys =
+    rw (chunks (step s b).0 tail ys, append_assoc)
