@@ -3,7 +3,6 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    tags: ['v0.*']
   pull_request:
 
 permissions:
@@ -45,6 +44,11 @@ jobs:
         env:
           BAZEL_JOBS: 1
         run: ./check.sh
+      - name: Check that incorrect proofs and implementations are rejected
+        working-directory: protocol
+        env:
+          BAZEL_JOBS: 1
+        run: python3 tests/proofs.py
       - name: Smoke test the optimized benchmark
         working-directory: protocol
         env:
