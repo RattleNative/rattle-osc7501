@@ -155,3 +155,26 @@ fn reject_bad_fields() {
     assert_eq!(validate(&r), Err(Error::App));
     assert_eq!(validate_id(Some("")), Err(Error::Id));
 }
+
+#[test]
+fn reply_limits_include_framing() {
+    // With 815 idle entries, the lists fit before the closing fields are added.
+    for n in [815, 820] {
+        let caps = Capabilities {
+            states: vec![State::Idle; n],
+            kinds: Vec::new(),
+        };
+        assert_eq!(
+            encode(&Message::Reply(caps), Terminator::St),
+            Err(Error::Limit)
+        );
+    }
+    let caps = Capabilities {
+        states: Vec::new(),
+        kinds: vec![Kind::Auth; 820],
+    };
+    assert_eq!(
+        encode(&Message::Reply(caps), Terminator::Bel),
+        Err(Error::Limit)
+    );
+}

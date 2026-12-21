@@ -156,3 +156,18 @@ fn count_ignored_bytes_and_recover() {
         ]
     );
 }
+
+#[test]
+fn overlapping_prefix_keeps_the_first_escape() {
+    let mut scanner = Scanner::new(Direction::ToProgram);
+    assert_eq!(
+        scanner.feed(b"\x1b\x1b]7501;?\x07"),
+        vec![
+            Output::Bytes(vec![0x1b]),
+            Output::Sequence(
+                Ok(Message::Reply(crate::Capabilities::default())),
+                Terminator::Bel
+            )
+        ]
+    );
+}

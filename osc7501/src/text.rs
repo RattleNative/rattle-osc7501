@@ -74,6 +74,7 @@ fn padding_and_utf8() {
         ("f", "Zg=="),
         ("fo", "Zm8="),
         ("foo", "Zm9v"),
+        ("ab>", "YWI+"),
         ("✓", "4pyT"),
     ] {
         let mut wire = Vec::new();

@@ -208,3 +208,25 @@ fn duplicates_and_limits() {
     expected.msg = Some("Hi".to_string());
     assert_eq!(message, Message::Report(expected));
 }
+
+#[test]
+fn count_wire_bytes_and_ignore_bad_reply_pairs() {
+    let mut body = b"state=done:x=".to_vec();
+    body.resize(Terminator::Bel.max_body(), b'a');
+    assert!(decode_body(&body, Terminator::Bel, Direction::ToTerminal).is_ok());
+    assert_eq!(
+        decode_body(&body, Terminator::St, Direction::ToTerminal),
+        Err(Error::Limit)
+    );
+    assert_eq!(
+        decode_body(
+            b"?:bad:states=idle!:kinds=auth",
+            Terminator::St,
+            Direction::ToProgram
+        ),
+        Ok(Message::Reply(Capabilities {
+            states: Capabilities::default().states,
+            kinds: vec![Kind::Auth]
+        }))
+    );
+}
