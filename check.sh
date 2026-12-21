@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 bazel="${BAZEL:-../rattle/rattle/build/bazel}"
-"$bazel" test --jobs=6 --test_output=errors //osc7501 //osc7501:unit //tests/driver //examples/status
+"$bazel" test --jobs="${BAZEL_JOBS:-6}" --test_output=errors //osc7501 //osc7501:unit //tests/driver //examples/status
 python3 tests/conformance.py
 bazel-bin/examples/status/status
 if [[ ${1:-} == --wasm ]]; then

@@ -1,0 +1,47 @@
+name: Native Rattle
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v0.*']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: protocol
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: relationalproof/rattle
+          ref: 5584ef617bb750a2ec46247d2822e75f1314264c
+          path: rattle
+          persist-credentials: false
+      - name: Check the compiler and Bazel against pinned digests
+        working-directory: rattle/rattle
+        run: |
+          mkdir -p build
+          cd build
+          curl -fsSL --retry 3 -o compiler.tar.gz https://github.com/Abreto/rattle-prebuilt/releases/download/build-3237c1496/rattle-3237c1496-x86_64-linux.tar.gz
+          echo '5839afeabfed76712ef7ad3cb74ba0469b19f2681ea384dd570c9beedfcd43fc  compiler.tar.gz' | sha256sum -c -
+          tar xzf compiler.tar.gz
+          echo 'f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0  rattle' | sha256sum -c -
+          curl -fsSL --retry 3 -o bazel https://releases.bazel.build/9.3.1/release/bazel-9.3.1-linux-x86_64
+          echo '7f775b54bbec487efaf0f49ccda1d2ed02cd34f582edfdd6aeeec76e39ef585c  bazel' | sha256sum -c -
+          chmod +x bazel rattle
+      - name: Check library theorems and run native tests
+        working-directory: protocol
+        env:
+          BAZEL_JOBS: 1
+        run: ./check.sh
