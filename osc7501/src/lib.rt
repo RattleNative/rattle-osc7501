@@ -1,0 +1,28 @@
+#[total]
+fn allowed(b: u8) -> bool
+    ensures { result ≡ specs.allowed b }
+{
+    (b >= b'A' && b <= b'Z') || (b >= b'a' && b <= b'z') ||
+    (b >= b'0' && b <= b'9') || b == b'_' || b == b'.' || b == b'+' || b == b'-'
+}
+
+/// OSC 7501 rev 0.4. Call only for a present id. Missing id denotes root.
+#[total]
+pub fn valid_id(id: &[u8]) -> bool
+    ensures { result ≡ specs.valid id.now }
+{
+    if id.len() > 128 { return false; }
+    let mut depth = 1u8;
+    let mut width = 0u8;
+    for &b in id {
+        if b == b'/' {
+            if width == 0 || depth >= 8 { return false; }
+            depth += 1;
+            width = 0;
+        } else {
+            if !allowed(b) || width >= 32 { return false; }
+            width += 1;
+        }
+    }
+    width != 0
+}
