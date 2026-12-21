@@ -17,7 +17,6 @@ path depth width (b ∷ rest) =
 abbrev pub valid : List ℕ → Bool
 valid xs = leb (length xs) 128 && path 1 0 xs
 
-
 -- 101 is the out-of-range marker used inside the decoder.
 abbrev pub decimal : ℕ → List ℕ → ℕ
 decimal n [] = n

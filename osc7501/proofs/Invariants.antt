@@ -10,7 +10,6 @@ valid_id = record {
     loop-b = λ now. path now.depth now.width now.b-iterator ≡ valid now.id.now;
 }
 
-
 abbrev pub percent {𝓁} : percent-given {𝓁, _}
 percent = record {
     loop-b = λ now. (now.value ≤ 100) × (decimal now.value now.b-iterator ≡ percentage now.input.now);
