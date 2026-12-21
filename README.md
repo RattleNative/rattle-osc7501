@@ -1,8 +1,12 @@
 # rattle-osc7501
 
+[![Native Rattle](https://github.com/RattleNative/rattle-osc7501/actions/workflows/native.yml/badge.svg)](https://github.com/RattleNative/rattle-osc7501/actions/workflows/native.yml)
+[![WebAssembly](https://github.com/RattleNative/rattle-osc7501/actions/workflows/wasm.yml/badge.svg)](https://github.com/RattleNative/rattle-osc7501/actions/workflows/wasm.yml)
 [![Shared source coverage](https://github.com/RattleNative/rattle-osc7501/actions/workflows/coverage.yml/badge.svg)](https://github.com/RattleNative/rattle-osc7501/actions/workflows/coverage.yml)
 
 A Rattle library for the [Program Status Protocol, revision 0.4](https://www.superlogical.com/rex/docs/build/program-status). A CLI can report progress, a terminal can keep records for each pane, and a log viewer can extract reports from mixed output. The library leaves terminal I/O and presentation to the caller.
+
+**v0.9.0 is a pre-1.0 release.** Pin the tag for reproducible builds. The API may change before 1.0. See the [JavaScript and Wasm guide](wasm/README.md) and [verification report](docs/VERIFICATION.md).
 
 ## Send and receive a report
 
@@ -34,7 +38,7 @@ Check out this repository and [Rattle](https://github.com/relationalproof/rattle
 
 ```starlark
 bazel_dep(name = "rattle")
-bazel_dep(name = "rattle_osc7501")
+bazel_dep(name = "rattle_osc7501", version = "0.9.0")
 local_path_override(module_name = "rattle", path = "../rattle/rattle")
 local_path_override(module_name = "rattle_osc7501", path = "../rattle-osc7501")
 ```
@@ -56,13 +60,14 @@ Put your program in `src/main.rs` or `src/main.rt`. Run `../rattle/rattle/build/
 
 | Input | API | Result |
 |---|---|---|
+| Feature detection | `feature_probe(end)` | A query followed immediately by primary device attributes (DA1) |
 | Typed message | `encode(&message, end)` | One complete byte sequence, terminated by ST or BEL |
 | One framed sequence | `decode(frame, direction)` | A message and its terminator |
 | Body from a VT parser | `decode_body(body, end, direction)` | A message, with the full frame size checked |
 | Raw chunks | `Scanner::new(direction)`, `feed(chunk)`, `finish()` | Passthrough bytes, parsed sequences, or rejected sequences |
 | Validated messages | `Store::apply(message)`, `get(id)`, `effective_app(id)` | Current records and inherited app names |
 
-**Direction matters.** A bare `?` means a query in `Direction::ToTerminal` and a reply with default capabilities in `Direction::ToProgram`. To answer a query, encode `Message::Reply(Capabilities::default())` using the received terminator. Construct replies from local capabilities only.
+**Direction matters.** A bare `?` means a query in `Direction::ToTerminal` and a reply with default capabilities in `Direction::ToProgram`. To answer a query, encode `Message::Reply(Capabilities::default())` using the received terminator. Construct replies from local capabilities only. When probing, the host must handle the DA1 reply, a deadline, and unrelated keyboard input. A DA1 reply marks the end of the detection window.
 
 **Sending and parsing have different rules.** The writer rejects invalid field combinations. The reader ignores unknown keys and drops inapplicable kinds and progress values. It checks limits and IDs on every occurrence before decoding the final values of repeated text fields. Text must be single-line UTF-8 encoded with standard Base64. The reader accepts padded and unpadded forms with zero trailing bits.
 
@@ -74,24 +79,38 @@ Send `Event::Prompt` or `Event::ProcessExit` to drop working and blocked records
 
 ## Verification and tests
 
-The [Rattle entry point](osc7501/src/lib.rt) has totality and functional contracts for explicit ID validation, decimal progress parsing, and the subtree predicate used by clearing and app inheritance. See the [AnTT definitions](osc7501/specs/Lib.antt) and [loop invariants](osc7501/proofs/Invariants.antt).
-
-Bazel also checks the Rattle Rust-dialect modules. Their full protocol behavior, including round trips, scanner chunking, and store updates, is tested. There is no end-to-end functional proof of the complete protocol. Rattle is a [research preview with known limitations](https://github.com/anthropics/rattle#security-considerations).
-
-From this repository, use Bash, Python 3.9+, and the bootstrapped compiler. Set `BAZEL` to override the default Bazel executable. The tested version is 9.3.1.
+The [native workflow](.github/workflows/native.yml) checks Rattle contracts and AnTT theorems, runs public API tests, verifies that deliberate errors are rejected, and smoke-tests the optimized [benchmark](bench/src/main.rs). Use Bash, Python 3.9+, and the bootstrapped compiler. Set `BAZEL` to override the executable. The tested Bazel version is 9.3.1.
 
 ```sh
 ../rattle/rattle/build/bazel build //osc7501
 ./check.sh
+python3 tests/proofs.py
+bench/run.sh 100000
 ```
 
-The native test driver imports the public library. It runs all 145 parser, 21 scanner, and 19 store cases from [termstate](tests/fixtures/README.md), plus generated cases for Base64 limits, control characters, malformed UTF-8, and 3,600 mixed store operations. Successful parser cases round-trip through both terminators.
+The test suite includes all 185 [termstate vectors](tests/fixtures/README.md), generated text and store cases, and 10,000 deterministic stream mutations in both directions. The [verification report](docs/VERIFICATION.md) describes the checked properties, remaining proof gaps, and coverage thresholds. LLVM measures the shared library through a Rust compatibility build. Native Rattle verification runs separately.
 
-GitHub Actions runs [tests/coverage.sh](tests/coverage.sh) with Rust 2024 and matching LLVM tools. The script removes the Rattle contract lines from a temporary copy, runs the unit and integration suites, and requires at least 95% line coverage across the shared library sources, including inline tests. This measurement excludes the driver and does not check AnTT proofs. Run `./check.sh` to check the native Rattle build.
+## Full WebAssembly API
+
+Use [createProtocol](wasm/README.md) for encoding, decoding, feature detection, stream scanning, and record storage. The full module uses the Rust compatibility build. Install stable Rust and Node.js 24 or later, then run the following commands.
+
+```sh
+rustup target add wasm32-unknown-unknown
+wasm/check.sh
+```
+
+```js
+import { readFileSync } from 'node:fs'
+import { createProtocol } from './wasm/protocol.mjs'
+
+const pane = await createProtocol(readFileSync('build/protocol.wasm'))
+pane.apply(pane.decodeBody('state=working:id=build:progress=40'))
+console.log(pane.get('build').progress) // 40
+```
 
 ## Optional WebAssembly field helpers
 
-Build the [rattle-wasm SDK](https://github.com/relationalproof/rattle-wasm#quick-start) in a sibling checkout, then run `./check.sh --wasm` with Node.js. Set `RATTLE_WASM` to override the SDK executable. This produces `build/osc7501.wasm` for the three field operations.
+Build the [rattle-wasm SDK](https://github.com/RattleNative/rattle-wasm#quick-start) in a sibling checkout, then run `./check.sh --wasm` with Node.js. Set `RATTLE_WASM` to override the SDK executable. This produces `build/osc7501.wasm` for the three field operations.
 
 ```js
 import { readFileSync } from 'node:fs'
