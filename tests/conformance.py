@@ -1,0 +1,69 @@
+"""Check public library behavior against the pinned OSC 7501 examples."""
+import base64
+import json
+import os
+from pathlib import Path
+import subprocess
+import unittest
+
+ROOT = Path(__file__).resolve().parent
+DRIVER = os.getenv("DRIVER", ROOT.parent / "bazel-bin/tests/driver/driver")
+DEFAULTS = {"states": ["idle", "working", "done", "blocked", "error"],
+            "kinds": ["permission", "question", "auth"]}
+
+
+def cases(name):
+    return json.loads((ROOT / "fixtures" / f"{name}.json").read_bytes())["cases"]
+
+
+def run(mode, data, *args):
+    raw = subprocess.run([DRIVER, mode, *args], input=data,
+                         stdout=subprocess.PIPE, check=True).stdout
+    return raw.decode().removesuffix("\n").split("\n")
+
+
+def message(line):
+    label, *args = line.split("\t")
+    if label == "report":
+        keys = ["state", "id", "kind", "progress", "app", "title", "msg", "effective_app"]
+        assert len(args) == len(keys), line
+        return {"report": {k: int(v) if k == "progress" else v
+                           for k, v in zip(keys, args) if v}}
+    if label == "clear":
+        return {"clear": {"id": args[0]} if args[0] else {}}
+    if label == "discard":
+        return {"discard": True}
+    if label == "query":
+        return {"feature": DEFAULTS}
+    if label == "reply":
+        return {"feature": {key: list(filter(None, value.split(",")))
+                            for key, value in zip(["states", "kinds"], args)}}
+    raise ValueError(line)
+
+
+class Protocol(unittest.TestCase):
+    def test_parse(self):
+        vectors = cases("parse")
+        self.assertEqual(len(vectors), 145)
+        for case in vectors:
+            with self.subTest(case=case["name"]):
+                mode = case.get("direction", "parse")
+                line, = run(mode, case["body"].encode())
+                self.assertEqual(message(line), case["expect"])
+                if line == "query":
+                    self.assertEqual(message(run("reply", case["body"].encode())[0]),
+                                     case["expect"])
+
+    def test_base64_boundaries(self):
+        for limit, key in [(192, "title"), (2048, "msg")]:
+            for size in (1, 2, 3, limit - 1, limit, limit + 1):
+                text = ("✓" * (size // 3)) + ("a" * (size % 3))
+                encoded = base64.b64encode(text.encode())
+                for raw in (encoded, encoded.rstrip(b"=")):
+                    line, = run("parse", f"state=done:{key}=".encode() + raw)
+                    self.assertEqual(message(line), {"discard": True} if size > limit
+                                     else {"report": {"state": "done", key: text}})
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
