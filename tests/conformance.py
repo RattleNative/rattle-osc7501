@@ -2,6 +2,7 @@
 import base64
 import json
 import os
+import random
 from pathlib import Path
 import subprocess
 import unittest
@@ -42,6 +43,62 @@ def message(line):
 
 
 class Protocol(unittest.TestCase):
+    def test_mixed_updates(self):
+        # Separate reference model using insertion order and parent path lookups.
+        for seed in range(12):
+            rng = random.Random(seed)
+            rows = {}
+            steps = []
+            paths = ["", "a", "ab", "b"] + [f"{p}/{i}" for p in ("a", "ab", "b")
+                                            for i in range(50)]
+            for _ in range(300):
+                path = rng.choice(paths)
+                suffix = f":id={path}" if path else ""
+                action = rng.randrange(100)
+                if action < 2:
+                    steps.append("prompt")
+                    rows = {k: v for k, v in rows.items()
+                            if v["state"] not in ("working", "blocked")}
+                elif action < 5:
+                    steps.append("report state=clear" + suffix)
+                    rows = {k: v for k, v in rows.items()
+                            if path and k != path and not k.startswith(path + "/")}
+                elif action < 10:
+                    steps.append("report state=clear" + suffix + ":msg=AA==")
+                else:
+                    state = rng.choice(DEFAULTS["states"])
+                    row = {"state": state}
+                    if path:
+                        row["id"] = path
+                    if rng.randrange(3) == 0:
+                        row["app"] = f"app-{rng.randrange(5)}"
+                    steps.append("report " + ":".join(f"{k}={v}" for k, v in row.items()))
+                    rows.pop(path, None)
+                    rows[path] = row
+                    if len(rows) > 64:
+                        del rows[next(iter(rows))]
+            for path, row in rows.items():
+                while True:
+                    if "app" in rows.get(path, {}):
+                        row["effective_app"] = rows[path]["app"]
+                        break
+                    if not path:
+                        break
+                    path = path.rpartition("/")[0]
+            lines = run("store", "\n".join(steps).encode(), "64")
+            actual = [message(line)["report"] for line in lines if line]
+            self.assertEqual(actual, list(rows.values()), f"seed={seed}")
+
+    def test_non_utf8_and_controls(self):
+        for raw in (b"\xff", b"\xc0\x80", b"\xed\xa0\x80", b"\xf4\x90\x80\x80"):
+            self.assertEqual(run("parse", b"state=clear:id=" + raw), ["discard"])
+            self.assertEqual(run("parse", b"state=idle:msg=" + base64.b64encode(raw)), ["discard"])
+        for code in [*range(32), *range(127, 160)]:
+            text = f"abc{chr(code)}xyz".encode()
+            for key in (b"msg", b"title"):
+                self.assertEqual(run("parse", b"state=clear:" + key + b"=" + base64.b64encode(text)),
+                                 ["discard"])
+
     def test_scan(self):
         vectors = cases("scan")
         self.assertEqual(len(vectors), 21)
