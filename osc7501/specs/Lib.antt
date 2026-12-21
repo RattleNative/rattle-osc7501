@@ -1,5 +1,5 @@
 from RattleGenerated.Prelude use
-    Bool, List, [], cond, eqb, false, true, leb, length, ltb, ℕ, ◌&&◌, ◌+◌, ◌||◌, ◌∷◌, ◌*◌, ◌-◌, ◌/◌, ◌%◌, ◌≤◌, ◌≡◌
+    Bool, List, [], cond, eqb, false, true, leb, length, ltb, ℕ, ◌&&◌, ◌+◌, ◌||◌, ◌∷◌, ◌*◌, ◌-◌, ◌/◌, ◌%◌, ◌≤◌, ◌≡◌, Option, Some, None, take, drop, ◌++◌
 pub mod Base64
 pub use Rattle.osc7501.specs.Base64 as base64
 
@@ -45,3 +45,8 @@ printed n = cond (ltb 100 n) []
 
 pub progress_roundtrip : (n : ℕ) → n ≤ 100 → percent (printed n) ≡ n
 progress_roundtrip n bound = grind
+
+-- Rows are ordered from least to most recently updated.
+abbrev pub updated {ℓ} : {A : Type ℓ} → List A → ℕ → Option ℕ → A → List A
+updated rows cap (Some i) row = (take i rows ++ drop (i + 1) rows) ++ [ row ]
+updated rows cap None row = cond (eqb (length rows) cap) (take 0 rows ++ drop 1 rows) rows ++ [ row ]

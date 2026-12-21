@@ -1,5 +1,5 @@
 //! One bounded store per terminal, ordered from oldest to newest update.
-use crate::encode::{validate, validate_id};
+use crate::encode::validate_id;
 use crate::{Error, Message, Report, State};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,13 +65,8 @@ impl Store {
     pub fn apply(&mut self, msg: Message) -> Result<(), Error> {
         match msg {
             Message::Report(r) => {
-                validate(&r)?;
-                if let Some(i) = self.rows.iter().position(|row| row.id == r.id) {
-                    self.rows.remove(i);
-                } else if self.rows.len() == self.capacity {
-                    self.rows.remove(0);
-                }
-                self.rows.push(r);
+                let slot = self.rows.iter().position(|row| row.id == r.id);
+                crate::records::replace(&mut self.rows, self.capacity, slot, r)?;
             }
             Message::Clear(id) => {
                 validate_id(id.as_deref())?;

@@ -4,6 +4,7 @@ mod base64;
 mod decode;
 mod encode;
 mod model;
+mod records;
 mod scan;
 mod store;
 mod text;
