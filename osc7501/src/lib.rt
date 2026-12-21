@@ -56,3 +56,6 @@ fn progress_limits() {
     assert!(percent(b"-1") == 101);
     assert!(percent(b"000") == 0);
 }
+
+mod decode;
+pub use decode::{decode, decode_body, Direction};
