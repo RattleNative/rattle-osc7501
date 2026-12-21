@@ -1,0 +1,23 @@
+name: Shared source coverage
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the compatibility build with the matching LLVM tools
+        run: |
+          rustup component add llvm-tools-preview
+          host=$(rustc -vV | awk '/^host:/ {print $2}')
+          export PATH="$(rustc --print sysroot)/lib/rustlib/$host/bin:$PATH"
+          tests/coverage.sh
+          echo '### Rust compatibility build' >> "$GITHUB_STEP_SUMMARY"
+          sed 's/^/    /' build/coverage/report.txt >> "$GITHUB_STEP_SUMMARY"
