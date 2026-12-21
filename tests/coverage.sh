@@ -14,6 +14,7 @@ rustc --edition 2024 -C instrument-coverage tests/driver/src/main.rs \
 export LLVM_PROFILE_FILE="$out/%m.profraw"
 "$out/unit"
 DRIVER="$out/driver" python3 tests/conformance.py
+"$out/driver" fuzz 0 10000 < /dev/null
 profdata=${LLVM_PROFDATA:-llvm-profdata}
 cov=${LLVM_COV:-llvm-cov}
 "$profdata" merge -sparse "$out"/*.profraw -o "$out/all.profdata"
