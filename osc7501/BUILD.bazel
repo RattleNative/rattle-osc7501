@@ -1,7 +1,13 @@
-load("@rattle//bazel:rules.bzl", "rattle_library")
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
 
 rattle_library(
     name = "osc7501",
     visibility = ["//visibility:public"],
     deps = ["@rattle//library/std"],
+)
+
+rattle_test(
+    name = "unit",
+    crate = ":osc7501",
+    size = "small",
 )

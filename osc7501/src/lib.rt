@@ -26,3 +26,5 @@ pub fn valid_id(id: &[u8]) -> bool
     }
     width != 0
 }
+
+mod text;
