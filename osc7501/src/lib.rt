@@ -95,3 +95,35 @@ fn path_boundaries() {
     assert!(!in_subtree(b"a", b"a/b"));
     assert!(!in_subtree(b"b", b"a"));
 }
+
+/// Produce the canonical decimal wire value, or no bytes for an invalid input.
+#[total]
+fn print_percent(n: u8) -> Vec<u8>
+    ensures { result ≡ specs.printed n }
+{
+    let mut bytes = Vec::new();
+    if n > 100 { return bytes; }
+    if n == 100 {
+        bytes.push(b'1');
+        bytes.push(b'0');
+        bytes.push(b'0');
+    } else if n < 10 {
+        bytes.push(b'0' + n);
+    } else {
+        bytes.push(b'0' + n / 10);
+        bytes.push(b'0' + n % 10);
+    }
+    bytes
+}
+
+#[test]
+fn canonical_percentages() {
+    for n in 0..=255u8 {
+        let wire = print_percent(n);
+        if n > 100 {
+            assert!(wire.is_empty());
+        } else {
+            assert!(percent(&wire) == n);
+        }
+    }
+}

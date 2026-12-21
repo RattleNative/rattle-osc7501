@@ -1,5 +1,5 @@
 from RattleGenerated.Prelude use
-    Bool, List, [], cond, eqb, false, true, leb, length, ltb, ℕ, ◌&&◌, ◌+◌, ◌||◌, ◌∷◌, ◌*◌, ◌-◌
+    Bool, List, [], cond, eqb, false, true, leb, length, ltb, ℕ, ◌&&◌, ◌+◌, ◌||◌, ◌∷◌, ◌*◌, ◌-◌, ◌/◌, ◌%◌, ◌≤◌, ◌≡◌
 pub mod Base64
 pub use Rattle.osc7501.specs.Base64 as base64
 
@@ -37,3 +37,11 @@ matches_path (a ∷ xs) (b ∷ ys) = eqb a b && matches_path xs ys
 
 abbrev pub subtree : List ℕ → List ℕ → Bool
 subtree id parent = eqb (length parent) 0 || matches_path parent id
+
+abbrev pub printed : ℕ → List ℕ
+printed n = cond (ltb 100 n) []
+    (cond (eqb n 100) [ 49, 48, 48 ]
+    (cond (ltb n 10) [ 48 + n ] [ 48 + n / 10, 48 + n % 10 ]))
+
+pub progress_roundtrip : (n : ℕ) → n ≤ 100 → percent (printed n) ≡ n
+progress_roundtrip n bound = grind

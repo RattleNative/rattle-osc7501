@@ -57,7 +57,8 @@ fn report(out: &mut Vec<u8>, r: &Report) -> Result<(), Error> {
         field(out, b":kind=", k.name());
     }
     if let Some(p) = r.progress {
-        field(out, b":progress=", &p.to_string());
+        out.extend_from_slice(b":progress=");
+        out.extend_from_slice(&crate::print_percent(p));
     }
     if let Some(s) = &r.app {
         field(out, b":app=", s);
