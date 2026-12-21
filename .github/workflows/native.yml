@@ -45,3 +45,8 @@ jobs:
         env:
           BAZEL_JOBS: 1
         run: ./check.sh
+      - name: Smoke test the optimized benchmark
+        working-directory: protocol
+        env:
+          BAZEL_JOBS: 1
+        run: bench/run.sh 1000
