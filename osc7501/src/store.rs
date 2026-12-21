@@ -1,6 +1,8 @@
 //! One bounded store per terminal, ordered from oldest to newest update.
 use crate::encode::validate_id;
-use crate::{Error, Message, Report, State};
+use crate::{Error, Message, Report};
+#[cfg(test)]
+use crate::State;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Event {
@@ -69,8 +71,8 @@ impl Store {
             }
             Message::Clear(id) => {
                 validate_id(id.as_deref())?;
-                self.rows
-                    .retain(|row| !within(row.id.as_deref(), id.as_deref()));
+                let parent = id.as_deref().unwrap_or("").as_bytes();
+                self.rows = crate::records::clear(std::mem::take(&mut self.rows), parent);
             }
             Message::Query | Message::Reply(_) => {}
         }
@@ -82,12 +84,7 @@ impl Store {
             Event::Reset => self.rows.clear(),
             Event::SoftReset => {}
             Event::ProcessExit | Event::Prompt => {
-                let drop_idle = self.drop_idle;
-                self.rows.retain(|row| match row.state {
-                    State::Idle => !drop_idle,
-                    State::Working | State::Blocked => false,
-                    State::Done | State::Error => true,
-                });
+                self.rows = crate::records::ended(std::mem::take(&mut self.rows), self.drop_idle);
             }
         }
     }

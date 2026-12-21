@@ -1,10 +1,10 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.osc7501.crate.given use valid_id-given, percent-given, in_subtree-given, records-locate-given
+from Rattle.osc7501.crate.given use valid_id-given, percent-given, in_subtree-given, records-locate-given, records-ended-given, records-clear-given
 from Rattle.osc7501.specs use path, valid, decimal, percent as percentage, subtree, matches_path
-from Rattle.osc7501.specs.Store use address, find
-from RattleGenerated.Prelude use ◌≡◌, ◌≤◌, length, ◌+◌
+from Rattle.osc7501.specs.Store use address, find, keep, survives
+from RattleGenerated.Prelude use ◌≡◌, ◌≤◌, length, ◌+◌, ◌++◌, not
 
 abbrev pub valid_id {𝓁} : valid_id-given {𝓁, _}
 valid_id = record {
@@ -26,4 +26,20 @@ records-locate = record {
     loop-row = λ now.
       (now.i + length now.row-iterator ≡ length now.rows.now) ×
       (find subtree now.row-iterator now.key.now now.i ≡ find subtree now.rows.now (address now.id.now) 0);
+}
+
+abbrev pub records-ended {𝓁} : records-ended-given {𝓁, _}
+records-ended = record {
+    loop-row = λ now.
+      let kept = keep (λ r. survives now.drop_idle r.state) in
+      (length now.kept + length now.row-iterator ≤ length now.args.rows) ×
+      (now.kept ++ kept now.row-iterator ≡ kept now.args.rows);
+}
+
+abbrev pub records-clear {𝓁} : records-clear-given {𝓁, _}
+records-clear = record {
+    loop-row = λ now.
+      let kept = keep (λ r. not (subtree (address r.id) now.parent.now)) in
+      (length now.kept + length now.row-iterator ≤ length now.args.rows) ×
+      (now.kept ++ kept now.row-iterator ≡ kept now.args.rows);
 }

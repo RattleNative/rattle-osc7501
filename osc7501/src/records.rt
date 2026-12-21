@@ -62,3 +62,39 @@ fn locate(rows: &[Report], id: &Option<String>) -> Option<usize>
     }
     None
 }
+
+fn survives(state: crate::State, drop_idle: bool) -> bool
+    ensures { result ≡ specs.store.survives drop_idle state }
+{
+    match state {
+        crate::State::Idle => !drop_idle,
+        crate::State::Working | crate::State::Blocked => false,
+        crate::State::Done | crate::State::Error => true,
+    }
+}
+
+pub(crate) fn ended(rows: Vec<Report>, drop_idle: bool) -> Vec<Report>
+    ensures { result ≡ specs.store.keep (λ r. specs.store.survives drop_idle r.state) rows }
+    ensures bound { length result ≤ length rows }
+{
+    let mut kept = Vec::with_capacity(rows.len());
+    for row in rows {
+        if survives(row.state, drop_idle) {
+            kept.push(row);
+        }
+    }
+    kept
+}
+
+pub(crate) fn clear(rows: Vec<Report>, parent: &[u8]) -> Vec<Report>
+    ensures { result ≡ specs.store.keep (λ r. not (specs.subtree (specs.store.address r.id) parent.now)) rows }
+    ensures bound { length result ≤ length rows }
+{
+    let mut kept = Vec::with_capacity(rows.len());
+    for row in rows {
+        if !crate::in_subtree(address(&row.id), parent) {
+            kept.push(row);
+        }
+    }
+    kept
+}
