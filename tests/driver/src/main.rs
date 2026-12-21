@@ -1,5 +1,6 @@
 //! A consumer of the public API. Single-line fields cannot contain tabs.
 mod fuzz;
+mod public;
 use osc7501::{Direction, Message, Report, Terminator, decode, decode_body, encode};
 use std::io::{self, Read};
 
@@ -55,6 +56,7 @@ fn main() {
     let mut input = Vec::new();
     io::stdin().read_to_end(&mut input).unwrap();
     match std::env::args().nth(1).unwrap().as_str() {
+        "public" => public::check(),
         "replay" => fuzz::check(&input, 0),
         "fuzz" => fuzz::run(
             std::env::args().nth(2).unwrap().parse().unwrap(),

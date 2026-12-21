@@ -1,0 +1,104 @@
+//! Exercise the public API with values a wire parser would never construct.
+use osc7501::{
+    Capabilities, Direction, Error, Event, Kind, Message, Report, State, Store, Terminator, decode,
+    encode,
+};
+
+fn reject(store: &mut Store, report: Report, error: Error) {
+    let message = Message::Report(report);
+    let before = store.records().to_vec();
+    for end in [Terminator::St, Terminator::Bel] {
+        assert_eq!(encode(&message, end), Err(error));
+    }
+    assert_eq!(store.apply(message), Err(error));
+    assert_eq!(store.records(), before.as_slice());
+}
+
+pub fn check() {
+    let mut store = Store::default();
+    let mut root = Report::new(State::Done);
+    root.app = Some("test".to_string());
+    store.apply(Message::Report(root.clone())).unwrap();
+    store.apply(Message::Query).unwrap();
+    store
+        .apply(Message::Reply(Capabilities::default()))
+        .unwrap();
+    store.event(Event::SoftReset);
+    assert_eq!(store.get(None), Some(&root));
+    assert_eq!(store.effective_app(Some("a/b")), Some("test"));
+    assert_eq!(store.effective_app(Some("a//b")), None);
+    reject(
+        &mut store,
+        Report {
+            id: Some("".to_string()),
+            ..root.clone()
+        },
+        Error::Id,
+    );
+    reject(
+        &mut store,
+        Report {
+            app: Some("a/b".to_string()),
+            ..root.clone()
+        },
+        Error::App,
+    );
+    reject(
+        &mut store,
+        Report {
+            kind: Some(Kind::Auth),
+            ..root.clone()
+        },
+        Error::Kind,
+    );
+    reject(
+        &mut store,
+        Report {
+            progress: Some(0),
+            ..root.clone()
+        },
+        Error::Progress,
+    );
+    reject(
+        &mut store,
+        Report {
+            title: Some("".to_string()),
+            ..root.clone()
+        },
+        Error::Title,
+    );
+    reject(
+        &mut store,
+        Report {
+            msg: Some("\n".to_string()),
+            ..root
+        },
+        Error::Message,
+    );
+    for caps in [
+        Capabilities {
+            states: vec![State::Idle; 820],
+            kinds: Vec::new(),
+        },
+        Capabilities {
+            states: Vec::new(),
+            kinds: vec![Kind::Question; 460],
+        },
+        Capabilities {
+            states: vec![State::Idle; 815],
+            kinds: Vec::new(),
+        },
+    ] {
+        assert_eq!(
+            encode(&Message::Reply(caps), Terminator::St),
+            Err(Error::Limit)
+        );
+    }
+    for frame in [b"\x1b]7501;?".as_slice(), b"\x1b]7501;?\x07\x07"] {
+        assert_eq!(decode(frame, Direction::ToTerminal), Err(Error::Framing));
+    }
+    let mut long = b"\x1b]7501;state=done:x=".to_vec();
+    long.resize(4096, b'a');
+    long.push(7);
+    assert_eq!(decode(&long, Direction::ToTerminal), Err(Error::Limit));
+}
