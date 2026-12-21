@@ -5,11 +5,7 @@ cd "$(dirname "$0")/.."
 out=build/coverage
 mkdir -p "$out"
 rm -f "$out"/*.profraw
-# Keep the line numbers. Only the Rattle attributes and contract clauses differ.
-sed -E '/^#\[total\]$|^    ensures \{.*\}$/s/.*//' osc7501/src/lib.rt > "$out/lib.rs"
-for file in osc7501/src/*.rs; do
-    ln -sf "../../$file" "$out/"
-done
+tests/compat.sh "$out"
 flags=(--edition 2024 -C instrument-coverage --crate-name osc7501)
 rustc "${flags[@]}" --test "$out/lib.rs" -o "$out/unit"
 rustc "${flags[@]}" --crate-type rlib "$out/lib.rs" -o "$out/libosc7501.rlib"
