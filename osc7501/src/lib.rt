@@ -30,3 +30,5 @@ pub fn valid_id(id: &[u8]) -> bool
 mod text;
 mod model;
 pub use model::{Capabilities, Error, Kind, Message, Report, State, Terminator, MAX_SEQUENCE, PREFIX};
+mod encode;
+pub use encode::encode;
