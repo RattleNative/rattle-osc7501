@@ -137,9 +137,10 @@ pub fn decode_body(body: &[u8], end: Terminator, direction: Direction) -> Result
     if body.iter().any(|b| matches!(*b, 7 | 24 | 26 | 27)) {
         return Err(Error::Framing);
     }
+    let feature = trim(body.split(|b| *b == b':').next().unwrap_or_default()) == b"?";
     match direction {
         Direction::ToProgram => {
-            if trim(body.split(|b| *b == b':').next().unwrap_or_default()) != b"?" {
+            if !feature {
                 return Err(Error::Framing);
             }
             capabilities(body)
@@ -148,7 +149,7 @@ pub fn decode_body(body: &[u8], end: Terminator, direction: Direction) -> Result
             if trim(body) == b"?" {
                 return Ok(Message::Query);
             }
-            if trim(body).starts_with(b"?") {
+            if feature {
                 return Err(Error::Framing);
             }
             report(body)
@@ -228,5 +229,23 @@ fn count_wire_bytes_and_ignore_bad_reply_pairs() {
             states: Capabilities::default().states,
             kinds: vec![Kind::Auth]
         }))
+    );
+}
+
+#[test]
+fn only_a_standalone_question_mark_selects_feature_detection() {
+    for body in ["?bad:state=done", "?=bad:state=done", " ?x :state=done"] {
+        assert_eq!(
+            decode_body(body.as_bytes(), Terminator::St, Direction::ToTerminal),
+            Ok(Message::Report(Report::new(State::Done)))
+        );
+        assert_eq!(
+            decode_body(body.as_bytes(), Terminator::St, Direction::ToProgram),
+            Err(Error::Framing)
+        );
+    }
+    assert_eq!(
+        decode_body(b" ? :state=done", Terminator::St, Direction::ToTerminal),
+        Err(Error::Framing)
     );
 }
