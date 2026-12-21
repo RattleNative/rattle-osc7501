@@ -24,10 +24,6 @@ impl Default for Store {
     }
 }
 
-fn within(id: Option<&str>, ancestor: Option<&str>) -> bool {
-    crate::in_subtree(id.unwrap_or("").as_bytes(), ancestor.unwrap_or("").as_bytes())
-}
-
 impl Store {
     pub fn new(capacity: usize) -> Self {
         Self {
@@ -48,19 +44,12 @@ impl Store {
 
     /// Look up the closest current app, even if some parents are missing.
     pub fn effective_app(&self, id: Option<&str>) -> Option<&str> {
-        let mut best = None;
-        let mut depth = 0;
-        for row in &self.rows {
-            if let Some(app) = &row.app {
-                let path = row.id.as_deref();
-                let size = path.unwrap_or("").len();
-                if size >= depth && within(id, path) {
-                    depth = size;
-                    best = Some(app.as_str());
-                }
+        if let Some(path) = id {
+            if !crate::valid_id(path.as_bytes()) {
+                return None;
             }
         }
-        best
+        crate::records::resolve(&self.rows, id.unwrap_or("").as_bytes())
     }
 
     /// Validate before mutating, including for manually constructed messages.
@@ -100,6 +89,9 @@ fn updates_and_atomicity() {
     r.app = None;
     store.apply(Message::Report(r.clone())).unwrap();
     assert_eq!(store.effective_app(Some("sub/job")), Some("old"));
+    assert!(store.effective_app(Some("")).is_none());
+    assert!(store.effective_app(Some("sub//job")).is_none());
+    assert_eq!(store.effective_app(None), Some("old"));
     let before = store.records().to_vec();
     r.msg = Some("bad\n".to_string());
     assert!(store.apply(Message::Report(r)).is_err());

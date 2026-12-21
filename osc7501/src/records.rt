@@ -98,3 +98,20 @@ pub(crate) fn clear(rows: Vec<Report>, parent: &[u8]) -> Vec<Report>
     }
     kept
 }
+
+pub(crate) fn resolve<'a>(rows: &'a [Report], id: &[u8]) -> Option<&'a str>
+    ensures { (elim result [ None ↦ None | Some s ↦ Some s.now ]) ≡ specs.store.resolve specs.subtree rows.now id.now 0 None }
+{
+    let mut best = None;
+    let mut depth = 0;
+    for row in rows {
+        if let Some(app) = &row.app {
+            let path = address(&row.id);
+            if depth <= path.len() && crate::in_subtree(id, path) {
+                depth = path.len();
+                best = Some(app.as_str());
+            }
+        }
+    }
+    best
+}

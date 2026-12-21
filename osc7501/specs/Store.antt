@@ -1,6 +1,6 @@
 from Rattle.osc7501.types use model-Report as Report, model-State as State, Idle, Working, Blocked, Done, Error
 from RattleGenerated.Prelude use
-    Bool, List, Option, None, Some, [], true, false, cond, eqb, length, ℕ, ◌&&◌, ◌+◌, ◌∷◌
+    Bool, List, Option, None, Some, [], true, false, cond, eqb, leb, length, ℕ, ◌&&◌, ◌+◌, ◌∷◌
 
 abbrev pub address : Option (List ℕ) → List ℕ
 address None = []
@@ -23,3 +23,18 @@ survives _ Error = true
 abbrev pub keep : (Report → Bool) → List Report → List Report
 keep _ [] = []
 keep f (r ∷ rs) = cond (f r) (r ∷ keep f rs) (keep f rs)
+
+-- The longest matching ID is the closest ancestor. An ancestor without
+-- its own app leaves the previous candidate in place.
+abbrev pub resolve : (List ℕ → List ℕ → Bool) → List Report → List ℕ →
+    ℕ → Option (List ℕ) → Option (List ℕ)
+resolve _ [] _ _ best = best
+resolve contains (r ∷ tail) id depth best =
+    let path = address r.id in
+    let width = length path in
+    let skip = resolve contains tail id depth best in
+    elim r.app [
+        None ↦ skip
+        | Some a ↦ cond (leb depth width && contains id path)
+            (resolve contains tail id width (Some a)) skip
+    ]
