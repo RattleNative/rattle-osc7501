@@ -62,3 +62,6 @@ pub use decode::{decode, decode_body, Direction};
 
 mod store;
 pub use store::{Event, Store};
+
+mod scan;
+pub use scan::{Output, Scanner};

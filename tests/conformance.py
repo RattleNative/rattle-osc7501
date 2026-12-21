@@ -42,6 +42,34 @@ def message(line):
 
 
 class Protocol(unittest.TestCase):
+    def test_scan(self):
+        vectors = cases("scan")
+        self.assertEqual(len(vectors), 21)
+        for case in vectors:
+            data = case["stream"].encode()
+            widths = range(1, len(data) + 1) if len(data) < 100 else (
+                1, 2, 3, 7, 13, 4095, 4096, len(data) - 1, len(data))
+            for width in widths:
+                with self.subTest(case=case["name"], width=width):
+                    events = []
+                    pending = bytearray()
+                    for line in run("scan", data, str(width)):
+                        if not line:
+                            continue
+                        kind, payload = line.split("\t", 1)
+                        if kind == "bytes":
+                            pending.extend(bytes.fromhex(payload))
+                            continue
+                        if pending:
+                            events.append({"passthrough": pending.decode()})
+                            pending.clear()
+                        value = message(payload)
+                        event = value if "discard" in value else {"sequence": value}
+                        events.append(dict(event, terminator=kind))
+                    if pending:
+                        events.append({"passthrough": pending.decode()})
+                    self.assertEqual(events, case["expect"])
+
     def test_parse(self):
         vectors = cases("parse")
         self.assertEqual(len(vectors), 145)

@@ -54,6 +54,7 @@ fn main() {
     let mut input = Vec::new();
     io::stdin().read_to_end(&mut input).unwrap();
     match std::env::args().nth(1).unwrap().as_str() {
+        "scan" => scan(&input),
         "store" => store(&input),
         "parse" => parse(&input, Direction::ToTerminal),
         "reply" => parse(&input, Direction::ToProgram),
@@ -82,4 +83,35 @@ fn store(input: &[u8]) {
     for r in store.records() {
         record(r, store.effective_app(r.id.as_deref()));
     }
+}
+
+fn passthrough(bytes: &[u8]) {
+    if !bytes.is_empty() {
+        print!("bytes\t");
+        for b in bytes {
+            print!("{:02x}", b);
+        }
+        println!();
+    }
+}
+
+fn scan(input: &[u8]) {
+    use osc7501::{Output, Scanner};
+    let width = std::env::args().nth(2).unwrap().parse().unwrap();
+    let mut scanner = Scanner::new(Direction::ToTerminal);
+    for chunk in input.chunks(width) {
+        for event in scanner.feed(chunk) {
+            match event {
+                Output::Bytes(bytes) => passthrough(&bytes),
+                Output::Sequence(result, end) => {
+                    print!("{}\t", if end == Terminator::St { "st" } else { "bel" });
+                    match result {
+                        Ok(m) => message(&m),
+                        Err(_) => println!("discard"),
+                    }
+                }
+            }
+        }
+    }
+    passthrough(&scanner.finish());
 }

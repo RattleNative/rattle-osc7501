@@ -1,0 +1,158 @@
+//! Incremental scanner for seven-bit OSC framing in mixed output.
+use crate::{Direction, Error, Message, PREFIX, Terminator, decode_body};
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Output {
+    Bytes(Vec<u8>),
+    Sequence(Result<Message, Error>, Terminator),
+}
+
+pub struct Scanner {
+    direction: Direction,
+    matched: usize,
+    body: Vec<u8>,
+    wire_len: usize,
+    escape: bool,
+    opaque: bool,
+}
+
+fn flush(events: &mut Vec<Output>, bytes: &mut Vec<u8>) {
+    if !bytes.is_empty() {
+        events.push(Output::Bytes(std::mem::take(bytes)));
+    }
+}
+
+impl Scanner {
+    pub fn new(direction: Direction) -> Self {
+        Self {
+            direction,
+            matched: 0,
+            body: Vec::new(),
+            wire_len: 0,
+            escape: false,
+            opaque: false,
+        }
+    }
+
+    fn reset(&mut self) {
+        self.matched = 0;
+        self.body.clear();
+        self.wire_len = 0;
+        self.escape = false;
+        self.opaque = false;
+    }
+
+    fn complete(&mut self, end: Terminator) -> Output {
+        let result = if self.wire_len > end.max_body() {
+            Err(Error::Limit)
+        } else {
+            decode_body(&self.body, end, self.direction)
+        };
+        self.reset();
+        Output::Sequence(result, end)
+    }
+
+    /// Pass through unrelated bytes. Adjacent byte runs may span calls.
+    pub fn feed(&mut self, chunk: &[u8]) -> Vec<Output> {
+        let mut events = Vec::new();
+        let mut bytes = Vec::new();
+        for &b in chunk {
+            // DCS, SOS, PM, and APC payloads are opaque through ST or cancellation.
+            if self.opaque {
+                bytes.push(b);
+                if (self.escape && b == b'\\') || matches!(b, 0x18 | 0x1a) {
+                    self.reset();
+                } else {
+                    self.escape = b == 0x1b;
+                }
+                continue;
+            }
+            if self.matched == PREFIX.len() {
+                if self.escape {
+                    if b == b'\\' {
+                        flush(&mut events, &mut bytes);
+                        events.push(self.complete(Terminator::St));
+                        continue;
+                    }
+                    // An ESC without a backslash starts another escape sequence.
+                    self.reset();
+                    self.matched = 1;
+                } else {
+                    match b {
+                        7 => {
+                            flush(&mut events, &mut bytes);
+                            events.push(self.complete(Terminator::Bel));
+                        }
+                        0x18 | 0x1a => self.reset(),
+                        0x1b => self.escape = true,
+                        _ => {
+                            // Ignored C0 controls still count toward the frame limit.
+                            if self.wire_len <= Terminator::Bel.max_body() {
+                                self.wire_len += 1;
+                                if b >= 0x20 && self.wire_len <= Terminator::Bel.max_body() {
+                                    self.body.push(b);
+                                }
+                            }
+                        }
+                    }
+                    continue;
+                }
+            }
+            if b == PREFIX[self.matched] {
+                self.matched += 1;
+            } else {
+                bytes.extend_from_slice(&PREFIX[..self.matched]);
+                self.opaque = self.matched == 1 && matches!(b, b'P' | b'X' | b'^' | b'_');
+                if b == 0x1b {
+                    self.matched = 1;
+                } else {
+                    self.matched = 0;
+                    bytes.push(b);
+                }
+            }
+        }
+        flush(&mut events, &mut bytes);
+        events
+    }
+
+    /// At EOF, release a partial prefix and discard an incomplete OSC 7501.
+    pub fn finish(&mut self) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        if self.matched < PREFIX.len() {
+            bytes.extend_from_slice(&PREFIX[..self.matched]);
+        }
+        self.reset();
+        bytes
+    }
+}
+
+#[test]
+fn opaque_strings_and_reset() {
+    let mut scanner = Scanner::new(Direction::ToTerminal);
+    for start in [b'P', b'X', b'^', b'_'] {
+        let mut opaque = vec![0x1b, start];
+        opaque.extend_from_slice(b"\x1b]7501;?\x07\x1b\\");
+        assert_eq!(scanner.feed(&opaque), vec![Output::Bytes(opaque)]);
+    }
+    assert!(scanner.feed(PREFIX).is_empty());
+    assert!(scanner.finish().is_empty());
+    assert_eq!(
+        scanner.feed(b"\x1b]7501;?\x07"),
+        vec![Output::Sequence(Ok(Message::Query), Terminator::Bel)]
+    );
+}
+
+#[test]
+fn count_ignored_bytes_and_recover() {
+    let mut scanner = Scanner::new(Direction::ToTerminal);
+    scanner.feed(PREFIX);
+    scanner.feed(&[0u8; 8192]);
+    assert!(scanner.body.is_empty());
+    assert_eq!(
+        scanner.feed(b"state=done\x07!"),
+        vec![
+            Output::Sequence(Err(Error::Limit), Terminator::Bel),
+            Output::Bytes(vec![b'!'])
+        ]
+    );
+}
