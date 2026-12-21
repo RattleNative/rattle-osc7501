@@ -1,6 +1,6 @@
 -- Standard Base64 alphabet. 64 marks an invalid input character.
 from RattleGenerated.Prelude use
-    cond, eqb, leb, ltb, ℕ, ◌&&◌, ◌+◌, ◌-◌, ◌<◌, ◌≡◌, ◌*◌, ◌/◌, ◌%◌
+    cond, eqb, leb, ltb, ℕ, ◌&&◌, ◌+◌, ◌-◌, ◌<◌, ◌≡◌, ◌*◌, ◌/◌, ◌%◌, List, [], ◌∷◌, ⊤, refl
 
 abbrev pub symbol : ℕ → ℕ
 symbol n = cond (ltb n 26) (65 + n)
@@ -27,3 +27,42 @@ join w x y z = (w * 4 + x / 16, x % 16 * 16 + y / 4, y % 4 * 64 + z)
 pub block_roundtrip : (a b c : ℕ) → a < 256 → b < 256 → c < 256 →
     let q = split a b c in join q.0 q.1 q.2 q.3 ≡ (a, b, c)
 block_roundtrip a b c ha hb hc = grind
+
+-- The unpadded final group omits zero sextets. This is the form
+-- passed to the decoder after the optional padding has been removed.
+abbrev pub bytes : List ℕ → Type 0
+bytes [] = ⊤
+bytes (n ∷ tail) = (n < 256) × bytes tail
+
+abbrev pub emit : List ℕ → List ℕ
+emit [] = []
+emit (a ∷ []) = let q = split a 0 0 in [ symbol q.0, symbol q.1 ]
+emit (a ∷ b ∷ []) = let q = split a b 0 in [ symbol q.0, symbol q.1, symbol q.2 ]
+emit (a ∷ b ∷ c ∷ tail) =
+    let q = split a b c in symbol q.0 ∷ symbol q.1 ∷ symbol q.2 ∷ symbol q.3 ∷ emit tail
+
+-- This function reconstructs bytes on canonical inputs. It does not
+-- specify the runtime decoder's separate rejection of malformed input.
+abbrev pub recover : List ℕ → List ℕ
+recover [] = []
+recover (_ ∷ []) = []
+recover (w ∷ x ∷ []) = [ (join (digit w) (digit x) 0 0).0 ]
+recover (w ∷ x ∷ y ∷ []) =
+    let p = join (digit w) (digit x) (digit y) 0 in [ p.0, p.1 ]
+recover (w ∷ x ∷ y ∷ z ∷ tail) =
+    let p = join (digit w) (digit x) (digit y) (digit z) in p.0 ∷ p.1 ∷ p.2 ∷ recover tail
+
+pub roundtrip : (xs : List ℕ) → bytes xs → recover (emit xs) ≡ xs
+roundtrip [] _ = refl
+roundtrip (a ∷ []) h =
+    let q = split a 0 0 in
+    rw (alphabet_roundtrip q.0 (grind h.0), alphabet_roundtrip q.1 (grind h.0)) (grind h.0)
+roundtrip (a ∷ b ∷ []) h =
+    let q = split a b 0 in
+    rw (alphabet_roundtrip q.0 (grind h.0), alphabet_roundtrip q.1 (grind h.1.0),
+        alphabet_roundtrip q.2 (grind h.1.0)) (grind (h.0, h.1.0))
+roundtrip (a ∷ b ∷ c ∷ tail) h =
+    let q = split a b c in
+    rw (alphabet_roundtrip q.0 (grind h.0), alphabet_roundtrip q.1 (grind h.1.0),
+        alphabet_roundtrip q.2 (grind h.1.1.0), alphabet_roundtrip q.3 (grind h.1.1.0),
+        roundtrip tail h.1.1.1) (grind (h.0, h.1.0, h.1.1.0))
