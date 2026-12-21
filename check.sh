@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-"${BAZEL:-../rattle/rattle/build/bazel}" test --jobs=6 --test_output=errors //osc7501 //osc7501:unit //tests/driver
+bazel="${BAZEL:-../rattle/rattle/build/bazel}"
+"$bazel" test --jobs=6 --test_output=errors //osc7501 //osc7501:unit //tests/driver //examples/status
 python3 tests/conformance.py
-"${RATTLE_WASM:-../rattle-wasm/build/sdk/rattle-wasm}" --compact osc7501/src/lib.rt osc7501 build/osc7501.wasm valid_id percent in_subtree
-node tests/fields.mjs tests/fixtures/parse.json
+bazel-bin/examples/status/status
+if [[ ${1:-} == --wasm ]]; then
+    "${RATTLE_WASM:-../rattle-wasm/build/sdk/rattle-wasm}" --compact \
+        osc7501/src/lib.rt osc7501 build/osc7501.wasm valid_id percent in_subtree
+    node tests/fields.mjs tests/fixtures/parse.json
+fi
