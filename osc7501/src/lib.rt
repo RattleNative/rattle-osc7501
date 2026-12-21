@@ -59,3 +59,6 @@ fn progress_limits() {
 
 mod decode;
 pub use decode::{decode, decode_body, Direction};
+
+mod store;
+pub use store::{Event, Store};

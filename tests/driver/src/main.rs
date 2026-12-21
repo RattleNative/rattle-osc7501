@@ -54,8 +54,32 @@ fn main() {
     let mut input = Vec::new();
     io::stdin().read_to_end(&mut input).unwrap();
     match std::env::args().nth(1).unwrap().as_str() {
+        "store" => store(&input),
         "parse" => parse(&input, Direction::ToTerminal),
         "reply" => parse(&input, Direction::ToProgram),
         _ => panic!("unknown operation"),
+    }
+}
+
+fn store(input: &[u8]) {
+    use osc7501::{Event, Store};
+    let capacity = std::env::args().nth(2).unwrap().parse().unwrap();
+    let mut store = Store::new(capacity);
+    for line in input.split(|b| *b == b'\n') {
+        match line {
+            b"prompt" => store.event(Event::Prompt),
+            b"process_exit" => store.event(Event::ProcessExit),
+            b"reset" => store.event(Event::Reset),
+            b"drop_idle" => store.drop_idle = true,
+            _ => {
+                let body = line.strip_prefix(b"report ").unwrap();
+                if let Ok(m) = decode_body(body, Terminator::St, Direction::ToTerminal) {
+                    store.apply(m).unwrap();
+                }
+            }
+        }
+    }
+    for r in store.records() {
+        record(r, store.effective_app(r.id.as_deref()));
     }
 }

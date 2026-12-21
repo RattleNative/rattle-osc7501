@@ -54,6 +54,37 @@ class Protocol(unittest.TestCase):
                     self.assertEqual(message(run("reply", case["body"].encode())[0]),
                                      case["expect"])
 
+    def test_store(self):
+        vectors = cases("store")
+        self.assertEqual(len(vectors), 19)
+        for case in vectors:
+            with self.subTest(case=case["name"]):
+                steps = []
+                for step in case["steps"]:
+                    if "report" in step:
+                        steps.append("report " + step["report"])
+                    elif "event" in step:
+                        steps.append(step["event"])
+                    else:
+                        self.assertEqual(step, {"config": {"drop_idle": True}})
+                        steps.append("drop_idle")
+                lines = run("store", "\n".join(steps).encode(), str(case.get("capacity", 256)))
+                rows = [message(line)["report"] for line in lines if line]
+                for row in rows:
+                    row.setdefault("id", None)
+                ids = [row["id"] for row in rows]
+                self.assertEqual(len(set(ids)), len(ids))
+                expected = case["expect"]
+                if "records" in expected:
+                    rows.sort(key=lambda row: row["id"] or "")
+                    self.assertEqual(rows, expected["records"])
+                if "count" in expected:
+                    self.assertEqual(len(rows), expected["count"])
+                for path in expected.get("present", []):
+                    self.assertIn(path, ids)
+                for path in expected.get("absent", []):
+                    self.assertNotIn(path, ids)
+
     def test_base64_boundaries(self):
         for limit, key in [(192, "title"), (2048, "msg")]:
             for size in (1, 2, 3, limit - 1, limit, limit + 1):
