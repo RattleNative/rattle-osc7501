@@ -1,5 +1,5 @@
 from RattleGenerated.Prelude use
-    Bool, List, [], cond, eqb, false, leb, length, ltb, ℕ, ◌&&◌, ◌+◌, ◌||◌, ◌∷◌
+    Bool, List, [], cond, eqb, false, leb, length, ltb, ℕ, ◌&&◌, ◌+◌, ◌||◌, ◌∷◌, ◌*◌, ◌-◌
 
 -- ASCII [A-Za-z0-9_.+-]
 abbrev pub allowed : ℕ → Bool
@@ -16,3 +16,14 @@ path depth width (b ∷ rest) =
 
 abbrev pub valid : List ℕ → Bool
 valid xs = leb (length xs) 128 && path 1 0 xs
+
+
+-- 101 is the out-of-range marker used inside the decoder.
+abbrev pub decimal : ℕ → List ℕ → ℕ
+decimal n [] = n
+decimal n (b ∷ rest) =
+    let next = n * 10 + (b - 48) in
+    cond (leb 48 b && leb b 57 && leb next 100) (decimal next rest) 101
+
+abbrev pub percent : List ℕ → ℕ
+percent xs = cond (eqb (length xs) 0) 101 (decimal 0 xs)

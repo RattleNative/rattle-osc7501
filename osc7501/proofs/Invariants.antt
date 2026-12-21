@@ -1,11 +1,17 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.osc7501.crate.given use valid_id-given
-from Rattle.osc7501.specs use path, valid
-from RattleGenerated.Prelude use ◌≡◌
+from Rattle.osc7501.crate.given use valid_id-given, percent-given
+from Rattle.osc7501.specs use path, valid, decimal, percent as percentage
+from RattleGenerated.Prelude use ◌≡◌, ◌≤◌
 
 abbrev pub valid_id {𝓁} : valid_id-given {𝓁, _}
 valid_id = record {
     loop-b = λ now. path now.depth now.width now.b-iterator ≡ valid now.id.now;
+}
+
+
+abbrev pub percent {𝓁} : percent-given {𝓁, _}
+percent = record {
+    loop-b = λ now. (now.value ≤ 100) × (decimal now.value now.b-iterator ≡ percentage now.input.now);
 }

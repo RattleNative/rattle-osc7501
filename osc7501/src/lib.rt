@@ -32,3 +32,27 @@ mod model;
 pub use model::{Capabilities, Error, Kind, Message, Report, State, Terminator, MAX_SEQUENCE, PREFIX};
 mod encode;
 pub use encode::encode;
+
+/// Parse decimal progress. Return 101 for a missing or invalid percentage.
+#[total]
+fn percent(input: &[u8]) -> u8
+    ensures { result ≡ specs.percent input.now }
+{
+    if input.is_empty() { return 101; }
+    let mut value = 0u16;
+    for &b in input {
+        if b < b'0' || b > b'9' { return 101; }
+        value = value * 10 + (b - b'0') as u16;
+        if value > 100 { return 101; }
+    }
+    value as u8
+}
+
+#[test]
+fn progress_limits() {
+    assert!(percent(b"") == 101);
+    assert!(percent(b"00100") == 100);
+    assert!(percent(b"999999999999999999999999") == 101);
+    assert!(percent(b"-1") == 101);
+    assert!(percent(b"000") == 0);
+}
