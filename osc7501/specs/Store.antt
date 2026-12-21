@@ -1,0 +1,25 @@
+from Rattle.osc7501.types use model-Report as Report, model-State as State, Idle, Working, Blocked, Done, Error
+from RattleGenerated.Prelude use
+    Bool, List, Option, None, Some, [], true, false, cond, eqb, length, ℕ, ◌&&◌, ◌+◌, ◌∷◌
+
+abbrev pub address : Option (List ℕ) → List ℕ
+address None = []
+address (Some path) = path
+
+abbrev pub same : (List ℕ → List ℕ → Bool) → List ℕ → List ℕ → Bool
+same contains x y = eqb (length x) (length y) && contains x y
+
+abbrev pub find : (List ℕ → List ℕ → Bool) → List Report → List ℕ → ℕ → Option ℕ
+find _ [] _ _ = None
+find contains (r ∷ rs) path i = cond (same contains (address r.id) path) (Some i) (find contains rs path (i + 1))
+
+abbrev pub survives : Bool → State → Bool
+survives drop_idle Idle = cond drop_idle false true
+survives _ Working = false
+survives _ Blocked = false
+survives _ Done = true
+survives _ Error = true
+
+abbrev pub keep : (Report → Bool) → List Report → List Report
+keep _ [] = []
+keep f (r ∷ rs) = cond (f r) (r ∷ keep f rs) (keep f rs)

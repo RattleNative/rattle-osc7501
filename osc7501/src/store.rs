@@ -65,8 +65,7 @@ impl Store {
     pub fn apply(&mut self, msg: Message) -> Result<(), Error> {
         match msg {
             Message::Report(r) => {
-                let slot = self.rows.iter().position(|row| row.id == r.id);
-                crate::records::replace(&mut self.rows, self.capacity, slot, r)?;
+                crate::records::put(&mut self.rows, self.capacity, r)?;
             }
             Message::Clear(id) => {
                 validate_id(id.as_deref())?;

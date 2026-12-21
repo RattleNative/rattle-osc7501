@@ -1,7 +1,16 @@
-//! Write the newest record last. The caller supplies the matching slot.
+//! Keep records in update order and match paths by full segment boundaries.
 use crate::{Report, Error};
 
-pub(crate) fn replace(rows: &mut Vec<Report>, cap: usize, slot: Option<usize>, report: Report) -> Result<(), Error>
+pub(crate) fn put(rows: &mut Vec<Report>, cap: usize, report: Report) -> Result<(), Error>
+    ensures atomic { elim result [ Err _ ↦ rows.new ≡ rows.old | Ok _ ↦ ⊤ ] }
+    ensures bound { elim result [ Err _ ↦ ⊤ | Ok _ ↦ (length rows.new ≤ cap) × (cap ≤ 256) ] }
+    ensures update { elim result [ Err _ ↦ ⊤ | Ok _ ↦ rows.new ≡ specs.updated rows.old cap (specs.store.find specs.subtree rows.old (specs.store.address report.id) 0) report ] }
+{
+    let slot = locate(rows, &report.id);
+    replace(rows, cap, slot, report)
+}
+
+fn replace(rows: &mut Vec<Report>, cap: usize, slot: Option<usize>, report: Report) -> Result<(), Error>
     ensures atomic { elim result [ Err _ ↦ rows.new ≡ rows.old | Ok _ ↦ ⊤ ] }
     ensures bound { elim result [ Err _ ↦ ⊤ | Ok _ ↦ (length rows.new ≤ cap) × (cap ≤ 256) ] }
     ensures update { elim result [ Err _ ↦ ⊤ | Ok _ ↦ rows.new ≡ specs.updated rows.old cap slot report ] }
@@ -28,4 +37,28 @@ fn invalid_store_parameters_are_atomic() {
     let r = Report::new(crate::State::Idle);
     assert!(replace(&mut rows, 257, None, r).is_err());
     assert!(rows.is_empty());
+}
+
+fn address(id: &Option<String>) -> &[u8]
+    ensures { result.now ≡ specs.store.address id.now }
+{
+    match id {
+        Some(s) => s.as_bytes(),
+        None => b"",
+    }
+}
+
+fn locate(rows: &[Report], id: &Option<String>) -> Option<usize>
+    ensures { result ≡ specs.store.find specs.subtree rows.now (specs.store.address id.now) 0 }
+{
+    let key = address(id);
+    let mut i = 0usize;
+    for row in rows {
+        let path = address(&row.id);
+        if path.len() == key.len() && crate::in_subtree(path, key) {
+            return Some(i);
+        }
+        i += 1;
+    }
+    None
 }
