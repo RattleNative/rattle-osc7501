@@ -1,21 +1,9 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-const { instance } = await WebAssembly.instantiate(readFileSync('build/osc7501.wasm'))
-const api = instance.exports
-const base = api.__input_base.value
-const view = new DataView(api.memory.buffer)
-const input = new Uint8Array(api.memory.buffer, base + 24)
-function validId(bytes) {
-  assert.ok(bytes.length <= input.length)
-  input.set(bytes)
-  view.setBigUint64(base, BigInt(input.byteOffset), true)
-  view.setBigUint64(base + 8, BigInt(bytes.length), true)
-  api['osc7501::valid_id'](base + 16, base)
-  const result = view.getUint8(base + 16)
-  assert.ok(result === 0 || result === 1)
-  return result === 1
-}
+import { createFields } from '../wasm/fields.mjs'
+
+const { validId, inSubtree, progress } = await createFields(readFileSync('build/osc7501.wasm'))
 
 // Compare against the path grammar using a separate implementation.
 let checked = 0
@@ -53,3 +41,22 @@ if (process.argv[2]) {
   assert.equal(count, 24, 'Check the fixture revision and projected cases')
   console.log(`termstate id projections: ${count} passed`)
 }
+
+const paths = [null, 'a', 'a/b', 'a/b/c', 'aa', 'ab', 'build/test', 'build', 'build-test']
+for (const id of paths) {
+  for (const parent of paths) {
+    const expected = parent === null || id === parent || (id !== null && id.startsWith(parent + '/'))
+    assert.equal(inSubtree(id, parent), expected)
+  }
+}
+assert.equal(inSubtree('', null), false)
+assert.equal(inSubtree('a', ''), false)
+for (let i = 0; i <= 1000; i++) {
+  assert.equal(progress(String(i).padStart(6, '0')), i <= 100 ? i : null)
+}
+for (const raw of ['', 'NaN', '1.0', '-1', '+2', ' 0', '9'.repeat(4088), '0'.repeat(4089)]) {
+  assert.equal(progress(raw), null)
+}
+assert.equal(progress('0'.repeat(4086) + '41'), 41)
+assert.throws(() => validId(null), TypeError)
+console.log('Wasm path relationships and progress checks passed')
