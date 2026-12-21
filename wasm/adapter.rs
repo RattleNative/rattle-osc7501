@@ -11,6 +11,7 @@ enum Request {
     Init(bool, usize, bool),
     Encode(Message, Terminator),
     Defaults,
+    Probe(Terminator),
     Apply(Message),
     Records,
     Get(Option<String>),
@@ -52,6 +53,7 @@ impl Session {
                 return Ok(json!(crate::encode(&message, end).map_err(code)?));
             }
             Request::Defaults => return Ok(json!(Capabilities::default())),
+            Request::Probe(end) => return Ok(json!(crate::feature_probe(end))),
             Request::Apply(message) => self.store.apply(message).map_err(code)?,
             Request::Records => return Ok(json!(self.store.records())),
             Request::Get(id) => return Ok(json!(self.store.get(id.as_deref()))),

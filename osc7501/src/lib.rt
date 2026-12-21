@@ -10,7 +10,7 @@ mod store;
 mod text;
 
 pub use decode::{decode, decode_body, Direction};
-pub use encode::encode;
+pub use encode::{encode, feature_probe};
 pub use model::{Capabilities, Error, Kind, Message, Report, State, Terminator, MAX_SEQUENCE, PREFIX};
 pub use scan::{Output, Scanner};
 pub use store::{Event, Store};

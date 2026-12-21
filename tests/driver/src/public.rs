@@ -15,6 +15,7 @@ fn reject(store: &mut Store, report: Report, error: Error) {
 }
 
 pub fn check() {
+    feature_detection();
     let mut store = Store::default();
     let mut root = Report::new(State::Done);
     root.app = Some("test".to_string());
@@ -101,4 +102,15 @@ pub fn check() {
     long.resize(4096, b'a');
     long.push(7);
     assert_eq!(decode(&long, Direction::ToTerminal), Err(Error::Limit));
+}
+
+fn feature_detection() {
+    for end in [Terminator::St, Terminator::Bel] {
+        let mut query = encode(&Message::Query, end).unwrap();
+        query.extend_from_slice(b"\x1b[c");
+        assert_eq!(osc7501::feature_probe(end), query);
+        let reply = Message::Reply(Capabilities::default());
+        let frame = encode(&reply, end).unwrap();
+        assert_eq!(decode(&frame, Direction::ToProgram), Ok((reply, end)));
+    }
 }

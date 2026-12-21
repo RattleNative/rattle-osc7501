@@ -50,6 +50,7 @@ export async function createProtocol(source, {
   request({ init: [direction === 'program', Math.min(capacity, 256), dropIdle] })
   return {
     defaults: () => request('defaults'),
+    featureProbe: (terminator = 'st') => Uint8Array.from(request({ probe: terminator })),
     encode(message, terminator = 'st') {
       return Uint8Array.from(request({ encode: [message, terminator] }))
     },

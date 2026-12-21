@@ -117,6 +117,16 @@ pub fn encode(message: &Message, end: Terminator) -> Result<Vec<u8>, Error> {
     Ok(out)
 }
 
+/// Build a feature query followed by primary device attributes (DA1).
+/// The host owns the terminal, reply deadline, and unrelated input bytes.
+pub fn feature_probe(end: Terminator) -> Vec<u8> {
+    let mut bytes = PREFIX.to_vec();
+    bytes.push(b'?');
+    bytes.extend_from_slice(end.bytes());
+    bytes.extend_from_slice(b"\x1b[c");
+    bytes
+}
+
 #[test]
 fn exact_report() {
     let mut r = Report::new(State::Blocked);
