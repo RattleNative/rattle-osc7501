@@ -100,3 +100,10 @@ abbrev pub size : ℕ → ℕ → Option ℕ
 size n total = cond (leb n total && leb (total - n) 2 &&
     (eqb n total || eqb (total % 4) 0) && not (eqb (n % 4) 1))
     (Some (n / 4 * 3 + (n % 4 - 1))) None
+
+abbrev pub padded : List ℕ → List ℕ
+padded [] = []
+padded (a ∷ []) = let q = encode_block a 0 0 in [ q.0, q.1, 61, 61 ]
+padded (a ∷ b ∷ []) = let q = encode_block a b 0 in [ q.0, q.1, q.2, 61 ]
+padded (a ∷ b ∷ c ∷ tail) =
+    let q = encode_block a b c in q.0 ∷ q.1 ∷ q.2 ∷ q.3 ∷ padded tail

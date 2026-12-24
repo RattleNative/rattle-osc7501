@@ -1,5 +1,6 @@
 //! Base64 of single-line UTF-8. Check both the wire and decoded byte limits.
-use crate::base64::{canonical_tail, decode_block, encode_block};
+pub(crate) use crate::base64::append;
+use crate::base64::{canonical_tail, decode_block};
 
 pub(crate) fn single_line(text: &str) -> bool {
     !text
@@ -40,19 +41,6 @@ pub(crate) fn decode(input: &[u8], limit: usize) -> Option<String> {
     if single_line(&text) { Some(text) } else { None }
 }
 
-pub(crate) fn append(out: &mut Vec<u8>, input: &[u8]) {
-    for part in input.chunks(3) {
-        let (w, x, y, z) = encode_block(
-            part[0],
-            part.get(1).copied().unwrap_or(0),
-            part.get(2).copied().unwrap_or(0),
-        );
-        out.push(w);
-        out.push(x);
-        out.push(if part.len() > 1 { y } else { b'=' });
-        out.push(if part.len() > 2 { z } else { b'=' });
-    }
-}
 
 #[test]
 fn padding_and_utf8() {
@@ -80,7 +68,7 @@ fn padding_and_utf8() {
 
 #[test]
 fn alphabet_and_partial_blocks() {
-    use crate::base64::{digit, symbol};
+    use crate::base64::{digit, encode_block, symbol};
     let alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     for byte in 0..=255u8 {
         let index = alphabet.iter().position(|b| *b == byte);

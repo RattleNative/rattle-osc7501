@@ -33,6 +33,7 @@ def reject(path, old, new, diagnostic):
 if __name__ == "__main__":
     reject("specs/Base64.antt", "recover (emit xs) ≡ Some xs", "recover (emit xs) ≡ Some []",
            "the goal does not follow")
+    reject("src/base64.rt", "out.push(z);", "out.push(y);", "`base64-append` has goals")
     reject("src/base64.rt", "digit(y), digit(z)", "digit(z), digit(y)",
            "`base64-decode_block` has goals")
     reject("src/base64.rt", "y == 0 && z == 0", "y == 0 || z == 0",

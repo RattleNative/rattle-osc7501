@@ -74,3 +74,35 @@ pub(crate) fn decoded_size(n: usize, total: usize) -> Option<usize>
     let tail = n % 4;
     Some(n / 4 * 3 + if tail == 0 { 0 } else { tail - 1 })
 }
+
+/// Append complete quartets, padding only the final short group.
+#[total]
+pub(crate) fn append(out: &mut Vec<u8>, input: &[u8])
+    ensures { out.new ≡ out.old ++ specs.base64.padded input.now }
+{
+    let mut rest = input;
+    while let Some((&a, after_a)) = rest.split_first() {
+        let Some((&b, after_b)) = after_a.split_first() else {
+            let (w, x, _, _) = encode_block(a, 0, 0);
+            out.push(w);
+            out.push(x);
+            out.push(b'=');
+            out.push(b'=');
+            return;
+        };
+        let Some((&c, tail)) = after_b.split_first() else {
+            let (w, x, y, _) = encode_block(a, b, 0);
+            out.push(w);
+            out.push(x);
+            out.push(y);
+            out.push(b'=');
+            return;
+        };
+        let (w, x, y, z) = encode_block(a, b, c);
+        out.push(w);
+        out.push(x);
+        out.push(y);
+        out.push(z);
+        rest = tail;
+    }
+}
