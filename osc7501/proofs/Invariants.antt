@@ -1,9 +1,9 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.osc7501.crate.given use base64-append-given, valid_app-given, valid_id-given, percent-given, in_subtree-given, records-locate-given, records-ended-given, records-clear-given, records-resolve-given
+from Rattle.osc7501.crate.given use base64-recover-given, base64-append-given, valid_app-given, valid_id-given, percent-given, in_subtree-given, records-locate-given, records-ended-given, records-clear-given, records-resolve-given
 from Rattle.osc7501.specs use segment, valid_app as app_name, path, valid, decimal, percent as percentage, subtree, matches_path
-from Rattle.osc7501.specs.Base64 use padded
+from Rattle.osc7501.specs.Base64 use padded, prefix, recover
 from Rattle.osc7501.specs.Store use address, find, keep, survives, resolve
 from RattleGenerated.Prelude use ◌≡◌, ◌≤◌, length, ◌+◌, ◌++◌, not, None, Some
 
@@ -61,5 +61,11 @@ records-resolve = record {
 abbrev pub base64-append {𝓁} : base64-append-given {𝓁, _}
 base64-append = record {
     loop-rest = λ now. now.out.old ++ padded now.rest.now ≡ now.args.out.old ++ padded now.input.now;
+    loop-rest-measure = λ now. length now.rest;
+}
+
+abbrev pub base64-recover {𝓁} : base64-recover-given {𝓁, _}
+base64-recover = record {
+    loop-rest = λ now. prefix now.out (recover now.rest.now) ≡ recover now.input.now;
     loop-rest-measure = λ now. length now.rest;
 }

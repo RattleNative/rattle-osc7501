@@ -55,12 +55,11 @@ pub(crate) fn decode_block(w: u8, x: u8, y: u8, z: u8) -> Option<(u8, u8, u8)>
 
 /// A short group must decode to zeros beyond its last payload byte.
 #[total]
-pub(crate) fn canonical_tail(len: usize, y: u8, z: u8) -> bool
+fn canonical_tail(len: usize, y: u8, z: u8) -> bool
     ensures { result ≡ specs.base64.canonical_tail len y z }
 {
     if len == 2 { return y == 0 && z == 0; }
-    if len == 3 { return z == 0; }
-    len == 4
+    len == 3 && z == 0
 }
 
 /// Check padding and compute the allocation size without rounding up the input.
@@ -105,4 +104,35 @@ pub(crate) fn append(out: &mut Vec<u8>, input: &[u8])
         out.push(z);
         rest = tail;
     }
+}
+
+/// Decode unpadded symbols, including the unused bits of a short final group.
+#[total]
+pub(crate) fn recover(input: &[u8], size: usize) -> Option<Vec<u8>>
+    ensures { result ≡ specs.base64.recover input.now }
+{
+    let mut out = Vec::with_capacity(size);
+    let mut rest = input;
+    while let Some((&w, after_w)) = rest.split_first() {
+        let Some((&x, after_x)) = after_w.split_first() else { return None; };
+        let Some((&y, after_y)) = after_x.split_first() else {
+            let Some((a, b, c)) = decode_block(w, x, b'A', b'A') else { return None; };
+            if !canonical_tail(2, b, c) { return None; }
+            out.push(a);
+            return Some(out);
+        };
+        let Some((&z, tail)) = after_y.split_first() else {
+            let Some((a, b, c)) = decode_block(w, x, y, b'A') else { return None; };
+            if !canonical_tail(3, b, c) { return None; }
+            out.push(a);
+            out.push(b);
+            return Some(out);
+        };
+        let Some((a, b, c)) = decode_block(w, x, y, z) else { return None; };
+        out.push(a);
+        out.push(b);
+        out.push(c);
+        rest = tail;
+    }
+    Some(out)
 }

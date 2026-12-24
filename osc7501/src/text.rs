@@ -1,6 +1,5 @@
 //! Base64 of single-line UTF-8. Check both the wire and decoded byte limits.
 pub(crate) use crate::base64::append;
-use crate::base64::{canonical_tail, decode_block};
 
 pub(crate) fn single_line(text: &str) -> bool {
     !text
@@ -17,30 +16,10 @@ pub(crate) fn decode(input: &[u8], limit: usize) -> Option<String> {
     if size > limit {
         return None;
     }
-    let mut out = Vec::with_capacity(size);
-    for part in input[..len].chunks(4) {
-        // 'A' represents the zero sextet omitted from a partial block.
-        let (x, y, z) = decode_block(
-            part[0],
-            part[1],
-            part.get(2).copied().unwrap_or(b'A'),
-            part.get(3).copied().unwrap_or(b'A'),
-        )?;
-        if !canonical_tail(part.len(), y, z) {
-            return None;
-        }
-        out.push(x);
-        if part.len() > 2 {
-            out.push(y);
-        }
-        if part.len() > 3 {
-            out.push(z);
-        }
-    }
+    let out = crate::base64::recover(&input[..len], size)?;
     let text = String::from_utf8(out).ok()?;
     if single_line(&text) { Some(text) } else { None }
 }
-
 
 #[test]
 fn padding_and_utf8() {
@@ -68,7 +47,7 @@ fn padding_and_utf8() {
 
 #[test]
 fn alphabet_and_partial_blocks() {
-    use crate::base64::{digit, encode_block, symbol};
+    use crate::base64::{decode_block, digit, encode_block, symbol};
     let alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     for byte in 0..=255u8 {
         let index = alphabet.iter().position(|b| *b == byte);
@@ -102,4 +81,27 @@ fn padding_lengths() {
         }
     }
     assert_eq!(crate::base64::decoded_size(usize::MAX, usize::MAX), Some(usize::MAX / 4 * 3 + 2));
+}
+
+#[test]
+fn unpadded_groups() {
+    use crate::base64::recover;
+
+    for n in 0..=12 {
+        let input: Vec<u8> = (0..n).map(|i| (i * 71) as u8).collect();
+        let mut wire = b"prefix".to_vec();
+        append(&mut wire, &input);
+        assert_eq!(&wire[..6], b"prefix");
+        let mut symbols = &wire[6..];
+        while symbols.last() == Some(&b'=') {
+            symbols = &symbols[..symbols.len() - 1];
+        }
+        assert_eq!(recover(symbols, 0), Some(input));
+        for i in 0..symbols.len() {
+            let mut bad = symbols.to_vec();
+            bad[i] = b'=';
+            assert_eq!(recover(&bad, n), None);
+        }
+    }
+    assert_eq!(recover(b"AAAAB", 0), None);
 }

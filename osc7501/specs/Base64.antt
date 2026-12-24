@@ -1,6 +1,6 @@
 -- Standard Base64 alphabet. 64 marks an invalid input character.
 from RattleGenerated.Prelude use
-    Bool, not, ◌||◌, Option, Some, None, cond, eqb, leb, ltb, ℕ, ◌&&◌, ◌+◌, ◌-◌, ◌<◌, ◌≡◌, ◌*◌, ◌/◌, ◌%◌, List, [], ◌∷◌, ⊤, refl
+    Bool, ◌++◌, not, ◌||◌, Option, Some, None, cond, eqb, leb, ltb, ℕ, ◌&&◌, ◌+◌, ◌-◌, ◌<◌, ◌≡◌, ◌*◌, ◌/◌, ◌%◌, List, [], ◌∷◌, ⊤, refl
 
 abbrev pub symbol : ℕ → ℕ
 symbol n = cond (ltb n 26) (65 + n)
@@ -70,7 +70,7 @@ two_bytes a b ha hb = wire_roundtrip a b 0 ha hb (grind)
 
 abbrev pub canonical_tail : ℕ → ℕ → ℕ → Bool
 canonical_tail len y z = cond (eqb len 2) (eqb y 0 && eqb z 0)
-    (cond (eqb len 3) (eqb z 0) (eqb len 4))
+    (eqb len 3 && eqb z 0)
 
 -- Model the checked block decoder on unpadded input. A missing result
 -- propagates through the list. The tail must have zero unused bits.
@@ -107,3 +107,7 @@ padded (a ∷ []) = let q = encode_block a 0 0 in [ q.0, q.1, 61, 61 ]
 padded (a ∷ b ∷ []) = let q = encode_block a b 0 in [ q.0, q.1, q.2, 61 ]
 padded (a ∷ b ∷ c ∷ tail) =
     let q = encode_block a b c in q.0 ∷ q.1 ∷ q.2 ∷ q.3 ∷ padded tail
+
+abbrev pub prefix : List ℕ → Option (List ℕ) → Option (List ℕ)
+prefix _ None = None
+prefix xs (Some ys) = Some (xs ++ ys)
