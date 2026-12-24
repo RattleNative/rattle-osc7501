@@ -19,6 +19,23 @@ The script reads the tagged commit, including both licenses and the test
 fixtures. Local edits and build outputs are excluded. Use `tools/package-source.sh HEAD`
 for a preview under `build/source/HEAD`. Only publish a tagged build.
 
+## Test the archive from a separate Bazel project
+
+With the [Rattle checkout and compiler](../README.md#use-the-library-in-another-bazel-module)
+ready, run these commands from the repository root.
+
+```bash
+tools/package-source.sh HEAD
+python3 tests/consumer.py build/source/HEAD/rattle_osc7501-0.9.0.tar.gz
+```
+
+Pass the tagged tarball instead to check a release candidate. The test creates
+a temporary index registry and a fresh consumer module. It checks the archive
+URL and integrity reported by `bazel mod show_repo`, then builds and runs the
+packaged status example against `@rattle_osc7501//osc7501`. Only the Rattle
+toolchain uses a local override. Bazel can fetch other dependencies from the
+Bazel Central Registry. Set `BAZEL_JOBS` to limit parallelism.
+
 ## Prepare GitHub Release assets
 
 Use the inner `.tar.gz` file from the workflow artifact or the local build.

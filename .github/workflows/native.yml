@@ -14,6 +14,13 @@ concurrency:
 
 jobs:
   verify:
+    name: ${{ matrix.suite }}
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [verify, consumer]
+    env:
+      BAZEL_JOBS: 1
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -40,17 +47,20 @@ jobs:
           echo '7f775b54bbec487efaf0f49ccda1d2ed02cd34f582edfdd6aeeec76e39ef585c  bazel' | sha256sum -c -
           chmod +x bazel rattle
       - name: Check library theorems and run native tests
+        if: matrix.suite == 'verify'
         working-directory: protocol
-        env:
-          BAZEL_JOBS: 1
         run: ./check.sh
       - name: Check that incorrect proofs and implementations are rejected
+        if: matrix.suite == 'verify'
         working-directory: protocol
-        env:
-          BAZEL_JOBS: 1
         run: python3 tests/proofs.py
       - name: Smoke test the optimized benchmark
+        if: matrix.suite == 'verify'
         working-directory: protocol
-        env:
-          BAZEL_JOBS: 1
         run: bench/run.sh 1000
+      - name: Run the status example from the source archive via Bzlmod
+        if: matrix.suite == 'consumer'
+        working-directory: protocol
+        run: |
+          tools/package-source.sh HEAD
+          python3 tests/consumer.py build/source/HEAD/*.tar.gz

@@ -56,7 +56,7 @@ rattle_binary(
 
 Put your program in `src/main.rs` or `src/main.rt`. Run `../rattle/rattle/build/bazel run //:status` from your project root.
 
-For source archives, checksums and Bazel registry metadata, see the [source release guide](docs/RELEASING.md).
+The Native Rattle workflow also [tests the source archive](docs/RELEASING.md#test-the-archive-from-a-separate-bazel-project) from an independent Bazel module on pull requests and pushes to main. It resolves `rattle_osc7501` through a temporary registry and runs the status example.
 
 ## Choose an entry point
 
