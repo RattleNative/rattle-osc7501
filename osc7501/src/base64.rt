@@ -35,3 +35,30 @@ pub(crate) fn join(w: u8, x: u8, y: u8, z: u8) -> Option<(u8, u8, u8)>
     if w >= 64 || x >= 64 || y >= 64 || z >= 64 { return None; }
     Some((w * 4 + x / 16, x % 16 * 16 + y / 4, y % 4 * 64 + z))
 }
+
+/// Encode a zero-extended triple. The caller replaces unused symbols with '='.
+#[total]
+pub(crate) fn encode_block(a: u8, b: u8, c: u8) -> (u8, u8, u8, u8)
+    ensures { result ≡ specs.base64.encode_block a b c }
+{
+    let (w, x, y, z) = split(a, b, c);
+    (symbol(w), symbol(x), symbol(y), symbol(z))
+}
+
+/// Reject the entire block if any input byte is outside the alphabet.
+#[total]
+pub(crate) fn decode_block(w: u8, x: u8, y: u8, z: u8) -> Option<(u8, u8, u8)>
+    ensures { result ≡ specs.base64.decode_block w x y z }
+{
+    join(digit(w), digit(x), digit(y), digit(z))
+}
+
+/// A short group must decode to zeros beyond its last payload byte.
+#[total]
+pub(crate) fn canonical_tail(len: usize, y: u8, z: u8) -> bool
+    ensures { result ≡ specs.base64.canonical_tail len y z }
+{
+    if len == 2 { return y == 0 && z == 0; }
+    if len == 3 { return z == 0; }
+    len == 4
+}

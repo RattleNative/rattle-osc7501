@@ -16,6 +16,7 @@ fn reject(store: &mut Store, report: Report, error: Error) {
 
 pub fn check() {
     feature_detection();
+    report_chunks();
     let mut store = Store::default();
     let mut root = Report::new(State::Done);
     root.app = Some("test".to_string());
@@ -112,5 +113,29 @@ fn feature_detection() {
         let reply = Message::Reply(Capabilities::default());
         let frame = encode(&reply, end).unwrap();
         assert_eq!(decode(&frame, Direction::ToProgram), Ok((reply, end)));
+    }
+}
+
+// Exercise the public wrappers around the verified block and body operations.
+fn report_chunks() {
+    use osc7501::{Output, Scanner};
+
+    for text in ["✓", "✓a", "✓ab"] {
+        for end in [Terminator::St, Terminator::Bel] {
+            let mut report = Report::new(State::Working);
+            report.app = Some("agent-1".to_string());
+            report.progress = Some(40);
+            report.msg = Some(text.to_string());
+            let message = Message::Report(report);
+            let wire = encode(&message, end).unwrap();
+            assert_eq!(decode(&wire, Direction::ToTerminal), Ok((message.clone(), end)));
+            for split in 0..=wire.len() {
+                let mut scanner = Scanner::new(Direction::ToTerminal);
+                let mut events = scanner.feed(&wire[..split]);
+                events.extend(scanner.feed(&wire[split..]));
+                assert_eq!(events, vec![Output::Sequence(Ok(message.clone()), end)]);
+                assert!(scanner.finish().is_empty());
+            }
+        }
     }
 }

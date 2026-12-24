@@ -1,6 +1,6 @@
 //! Apply size checks to every occurrence before resolving repeated keys.
 use crate::model::*;
-use crate::{percent, text, valid_id};
+use crate::{percent, text, valid_app, valid_id};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Direction {

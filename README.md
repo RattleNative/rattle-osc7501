@@ -81,6 +81,16 @@ Send `Event::Prompt` or `Event::ProcessExit` to drop working and blocked records
 
 ## Verification and tests
 
+**Selected operations are formally verified with Rattle and AnTT.** The table describes the current source tree. See the [v0.9.0 verification report](https://github.com/RattleNative/rattle-osc7501/blob/v0.9.0/docs/VERIFICATION.md) for the released archive.
+
+| Evidence | What it covers |
+|---|---|
+| Implementation contracts | ID and app validation, percentages, Base64 blocks and unused bits, scanner body counting and retention, and record updates |
+| Model theorems | Round trips for finite byte lists in unpadded Base64 and chunk equivalence for ordinary scanner body bytes |
+| Runtime tests | Complete report encoding and decoding, padding and UTF-8, framing, scanner state transitions, and the Wasm adapter |
+
+The crate has no blanket totality or panic-freedom claim. The [verification report](docs/VERIFICATION.md) explains how the contracts relate to the models and which parts of the protocol remain unproved.
+
 The [native workflow](.github/workflows/native.yml) checks Rattle contracts and AnTT theorems, runs public API tests, verifies that deliberate errors are rejected, and smoke-tests the optimized [benchmark](bench/src/main.rs). Use Bash, Python 3.9+, and the bootstrapped compiler. Set `BAZEL` to override the executable. The tested Bazel version is 9.3.1.
 
 ```sh
@@ -90,7 +100,7 @@ python3 tests/proofs.py
 bench/run.sh 100000
 ```
 
-The test suite includes all 185 [termstate vectors](tests/fixtures/README.md), generated text and store cases, and 10,000 deterministic stream mutations in both directions. The [verification report](docs/VERIFICATION.md) describes the checked properties, remaining proof gaps, and coverage thresholds. LLVM measures the shared library through a Rust compatibility build. Native Rattle verification runs separately.
+The test suite includes all 185 [termstate vectors](tests/fixtures/README.md), generated text and store cases, and 10,000 deterministic stream mutations in both directions. LLVM measures the shared library through a Rust compatibility build. Native Rattle verification runs separately.
 
 ## Full WebAssembly API
 

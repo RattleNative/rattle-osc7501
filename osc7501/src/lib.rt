@@ -23,6 +23,29 @@ fn allowed(b: u8) -> bool
     (b >= b'0' && b <= b'9') || b == b'_' || b == b'.' || b == b'+' || b == b'-'
 }
 
+/// An app is one nonempty ID segment, with no path separators.
+#[total]
+fn valid_app(app: &[u8]) -> bool
+    ensures { result ≡ specs.valid_app app.now }
+{
+    if app.is_empty() || app.len() > 32 { return false; }
+    for &b in app {
+        if !allowed(b) { return false; }
+    }
+    true
+}
+
+#[test]
+fn app_grammar() {
+    for n in 0..=33 {
+        let app = vec![b'a'; n];
+        assert_eq!(valid_app(&app), n > 0 && n <= 32);
+    }
+    for b in 0..=255u8 {
+        assert_eq!(valid_app(&[b]), valid_id(&[b]));
+    }
+}
+
 /// Validate an explicit ID. An omitted ID addresses the root.
 #[total]
 pub fn valid_id(id: &[u8]) -> bool
@@ -136,4 +159,13 @@ fn count_body(n: usize) -> usize
     ensures bound { result ≤ 4089 }
 {
     if n <= 4088 { n + 1 } else { 4089 }
+}
+
+/// Count every ordinary body byte and decide whether to buffer it.
+#[total]
+fn body_step(n: usize, b: u8) -> (usize, bool)
+    ensures { result ≡ specs.stream.body n b }
+{
+    let next = count_body(n);
+    (next, b >= 0x20 && next <= 4088)
 }

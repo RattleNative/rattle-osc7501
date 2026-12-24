@@ -27,12 +27,18 @@ def reject(path, old, new, diagnostic):
         if (result.returncode != 1 or path not in result.stdout
                 or diagnostic not in result.stdout):
             raise RuntimeError(f"Unexpected proof result for {path}\n{result.stdout}")
-        print(f"Rejected the mutation in {path}")
+        print(f"Rejected the mutation in {path} ({old} → {new})")
 
 
 if __name__ == "__main__":
-    reject("specs/Base64.antt", "recover (emit xs) ≡ xs", "recover (emit xs) ≡ []",
+    reject("specs/Base64.antt", "recover (emit xs) ≡ Some xs", "recover (emit xs) ≡ Some []",
            "the goal does not follow")
+    reject("src/base64.rt", "digit(y), digit(z)", "digit(z), digit(y)",
+           "`base64-decode_block` has goals")
+    reject("src/base64.rt", "y == 0 && z == 0", "y == 0 || z == 0",
+           "`base64-canonical_tail` has goals")
+    reject("src/lib.rt", "app.len() > 32", "app.len() > 33", "`valid_app` has goals")
+    reject("src/lib.rt", "b >= 0x20", "b > 0x20", "`body_step` has goals")
     reject("src/lib.rt", "n <= 4088", "n <= 4089", "`count_body` has goals")
     reject("src/records.rt", "crate::State::Idle => !drop_idle", "crate::State::Idle => drop_idle",
            "`records-survives` has goals")

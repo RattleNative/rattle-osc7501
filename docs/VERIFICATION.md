@@ -1,4 +1,6 @@
-# Verification and testing in v0.9.0
+# Verification and testing
+
+This describes the current checkout. The [v0.9.0 report](https://github.com/RattleNative/rattle-osc7501/blob/v0.9.0/docs/VERIFICATION.md) records the narrower scope of the released source archive.
 
 ## What Rattle checks
 
@@ -6,22 +8,29 @@ Run `./check.sh` with the compiler and Bazel described in the [native workflow](
 
 | Area | Checked property | Scope |
 |---|---|---|
-| [Paths and progress](../osc7501/src/lib.rt) | Explicit ID grammar, subtree membership, decimal parsing and printing, and percentage recovery for 0 through 100 | Total functions and [AnTT definitions](../osc7501/specs/Lib.antt) |
-| [Base64 blocks](../osc7501/src/base64.rt) | Alphabet mapping, sextet bounds, split and join, including rejection of out-of-range sextets | Total functions and [block inverses](../osc7501/specs/Base64.antt) |
-| Base64 lists | Recovering the unpadded encoding of any finite byte list returns that list, including either partial tail | Structural induction in the AnTT model. The padding, UTF-8, and text validation loops have runtime tests. |
+| [Paths, apps and progress](../osc7501/src/lib.rt) | Explicit ID grammar, single-segment app names of 1–32 allowed bytes, subtree membership, decimal parsing and printing, and percentage recovery for 0 through 100 | Total functions and [AnTT definitions](../osc7501/specs/Lib.antt) |
+| [Base64 blocks](../osc7501/src/base64.rt) | Symbol conversion, sextet bounds, rejection of invalid symbols, three-byte round trips and zero unused bits in short groups | Total functions and [block inverses](../osc7501/specs/Base64.antt) |
+| Base64 lists | Recovering the unpadded encoding of any finite byte list returns that list, including either partial tail | Structural induction using the same block specifications as the implementation. Padding, iteration, UTF-8 and text validation have runtime tests. |
 | Canonical report length | With up to 72 bytes of fixed syntax and bounded fields, the modeled padded output fits in 3,220 bytes | Arithmetic bound and an executable example using all maximum lengths. The fixed overhead comes from the wire grammar. |
 | [Record changes](../osc7501/src/records.rt) | Lookup by ID, exact replacement or oldest eviction on success, capacity bound, and unchanged rows on a returned error | Postconditions on the record operations using the [store model](../osc7501/specs/Store.antt) and [loop invariants](../osc7501/proofs/Invariants.antt) |
 | Clearing and lifetime | Exact surviving rows in order and nonincreasing length, including optional idle removal | Record filters called by the store |
 | App resolution | The longest matching ancestor path with an app wins, including the record itself and the root | Resolution over the current ordered rows |
-| [Streams](../osc7501/specs/Stream.antt) | Running a deterministic byte transition on concatenated input is equivalent to threading state and appending the two traces. The implementation's byte counter saturates at 4,089. | The trace theorem is generic. Tests connect chunking behavior to the concrete scanner, including adjacent byte runs and EOF. |
+| [Streams](../osc7501/specs/Stream.antt) | Splitting a sequence of ordinary body bytes preserves the final counter and retained bytes. The counter saturates at 4,089. | The `body_chunks` theorem specializes the generic trace theorem to the body transition. Tests cover framing, cancellation, opaque strings, adjacent byte runs and EOF. |
 
-Only functions marked `#[total]` carry the additional totality claim. The store contracts describe returned results. There is no end-to-end proof that the complete parser, writer, scanner, and public store wrapper implement every rule of revision 0.4. Compiler backends, the JavaScript adapter, and the host application are outside the proof boundary. Rattle is a [research preview](https://github.com/anthropics/rattle#security-considerations).
+## How the models connect to the code
 
-After a successful build, run `python3 tests/proofs.py`. It creates temporary Bazel packages and checks that an incorrect Base64 theorem, a shifted stream limit, and a reversed idle policy each fail with the expected proof diagnostic. A missing compiler or an unrelated build failure fails this test.
+- [Base64](../osc7501/specs/Base64.antt) proves that `decode_block` reverses `encode_block` on every byte triple. The one- and two-byte cases restore missing symbols with `A` and recover zero bytes beyond the payload. The list proof checks that decoding succeeds and returns the original list. The [text codec](../osc7501/src/text.rs) calls the contracted block functions and `canonical_tail`. The proof starts after padding removal and does not cover the Rust loops that assemble the text.
+- [Scanner](../osc7501/src/scan.rs) dispatches ordinary body bytes to `body_step`. Its contract specifies the updated length and whether to retain the byte. The model emits a byte only when this flag is true. The theorem assumes the same dispatch decisions on both sides of a split. It does not prove how the scanner recognizes prefixes or terminators.
+
+## Proof boundary
+
+The pinned [Rattle reference](https://github.com/relationalproof/rattle/blob/5584ef617bb750a2ec46247d2822e75f1314264c/rattle/docs/REFERENCE.md) defines `#![total]` and `#![never_panics]` as crate defaults. This crate uses neither. Only functions marked `#[total]` carry the additional termination and panic-freedom claims under Rattle's assumptions. The store contracts describe returned results. There is no end-to-end proof that the complete parser, writer, scanner, and public store wrapper implement every rule of revision 0.4. Compiler backends, the JavaScript adapter, and the host application are outside the proof boundary. Rattle is a [research preview](https://github.com/anthropics/rattle#security-considerations).
+
+After a successful build, run `python3 tests/proofs.py`. It creates temporary Bazel packages and checks that seven mutations covering the list theorem, symbol order, unused bits, app length, control filtering, body limit and idle policy each fail with the expected proof diagnostic. A missing compiler or an unrelated build failure fails this test.
 
 ## Runtime checks
 
-- The native suite runs 20 unit tests and the public API tests in [tests/driver](../tests/driver/src/public.rs). Typed, invalid inputs must leave the store unchanged.
+- The native suite runs 21 unit tests and the public API tests in [tests/driver](../tests/driver/src/public.rs). The driver splits UTF-8 reports at every byte boundary for both terminators and all three Base64 tail lengths. Typed, invalid inputs must leave the store unchanged.
 - [Conformance](../tests/conformance.py) exercises all 145 parser, 21 scanner, and 19 store cases from the [pinned fixtures](../tests/fixtures/README.md). The suite also checks text boundaries, malformed UTF-8, control characters, and 3,600 store operations against a separate Python model.
 - [Stream mutations](../tests/driver/src/fuzz.rs) compare whole-buffer, byte-at-a-time, and pseudorandom chunks in both directions. They normalize adjacent passthrough runs, check EOF, and exercise both terminators. An expanded reply can exceed the frame limit when defaults become explicit.
 - [Wasm tests](../tests/wasm.mjs) run the same 185 vectors against the compiled module along with input validation, instance isolation, byte preservation across internal windows, and memory growth. The optional direct Rattle field build has [separate grammar checks](../tests/fields.mjs).
@@ -52,7 +61,7 @@ tests/coverage.sh
 
 [wasm/check.sh](../wasm/check.sh) measures the JavaScript adapter with Node.js. Neither coverage number measures native Rattle machine code, formal proofs, or the Rust-to-Wasm bridge. The Wasm integration tests execute the bridge.
 
-## Native benchmarks
+## Native benchmarks for v0.9.0
 
 Run `bench/run.sh 100000` to build the optimized whole program and time four in-memory workloads. The argument sets operations per workload. Each line reports the mean nanoseconds per operation for that run and a checksum. Run `bazel-bin/bench/bench 100000` again to repeat without rebuilding.
 

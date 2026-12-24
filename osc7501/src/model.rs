@@ -175,10 +175,6 @@ pub enum Error {
     Framing,
 }
 
-pub(crate) fn valid_app(app: &[u8]) -> bool {
-    app.len() <= 32 && !app.contains(&b'/') && crate::valid_id(app)
-}
-
 #[test]
 fn names_and_frame_limits() {
     let all = Capabilities::default();
@@ -190,6 +186,6 @@ fn names_and_frame_limits() {
     }
     assert_eq!(Terminator::St.max_body(), 4087);
     assert_eq!(Terminator::Bel.max_body(), 4088);
-    assert!(!valid_app(b"one/two"));
-    assert!(valid_app(b"agent-1"));
+    assert!(!crate::valid_app(b"one/two"));
+    assert!(crate::valid_app(b"agent-1"));
 }

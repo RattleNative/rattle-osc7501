@@ -96,8 +96,9 @@ impl Scanner {
                     0x1b => self.escape = true,
                     _ => {
                         // Ignored C0 controls still count toward the frame limit.
-                        self.wire_len = crate::count_body(self.wire_len);
-                        if b >= 0x20 && self.wire_len <= Terminator::Bel.max_body() {
+                        let (next, keep) = crate::body_step(self.wire_len, b);
+                        self.wire_len = next;
+                        if keep {
                             self.body.push(b);
                         }
                     }
@@ -178,7 +179,11 @@ fn overlapping_prefix_keeps_the_first_escape() {
 
 #[test]
 fn saturation_and_eof_boundaries() {
-    assert_eq!(crate::count_body(usize::MAX), 4089);
+    let limit = Terminator::Bel.max_body();
+    assert_eq!(crate::body_step(limit - 1, 0x1f), (limit, false));
+    assert_eq!(crate::body_step(limit - 1, 0x20), (limit, true));
+    assert_eq!(crate::body_step(limit, 0x20), (limit + 1, false));
+    assert_eq!(crate::body_step(usize::MAX, 0xff), (limit + 1, false));
     for end in [Terminator::St, Terminator::Bel] {
         for extra in [0, 1] {
             let mut scanner = Scanner::new(Direction::ToTerminal);

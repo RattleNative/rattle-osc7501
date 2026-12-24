@@ -1,5 +1,5 @@
 from std.List use append_assoc
-from RattleGenerated.Prelude use List, [], cond, leb, ℕ, ◌++◌, ◌+◌, ◌∷◌, ◌≡◌, refl
+from RattleGenerated.Prelude use Bool, ◌&&◌, List, [], cond, leb, ℕ, ◌++◌, ◌+◌, ◌∷◌, ◌≡◌, refl
 
 -- Saturate one byte past the longest legal body, even for unbounded input.
 abbrev pub count : ℕ → ℕ
@@ -21,3 +21,16 @@ mod _ {S E : Type 0} (step : S → ℕ → S × List E) where
   chunks s [] ys = refl
   chunks s (b ∷ tail) ys =
     rw (chunks (step s b).0 tail ys, append_assoc)
+
+-- Input here consists only of bytes dispatched to the ordinary body branch.
+-- Ignored controls consume wire space but emit no stored byte.
+abbrev pub body : ℕ → ℕ → ℕ × Bool
+body n b = (count n, leb 32 b && leb (count n) 4088)
+
+abbrev pub store_byte : ℕ → ℕ → ℕ × List ℕ
+store_byte n b = let step = body n b in (step.0, cond step.1 [ b ] [])
+
+pub body_chunks : (n : ℕ) (xs ys : List ℕ) →
+    let left = run store_byte n xs in let right = run store_byte left.0 ys in
+    run store_byte n (xs ++ ys) ≡ (right.0, left.1 ++ right.1)
+body_chunks n xs ys = chunks store_byte n xs ys

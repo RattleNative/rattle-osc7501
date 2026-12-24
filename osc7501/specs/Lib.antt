@@ -12,6 +12,13 @@ abbrev pub allowed : ℕ → Bool
 allowed b = (leb 65 b && leb b 90) || (leb 97 b && leb b 122) ||
             (leb 48 b && leb b 57) || eqb b 95 || eqb b 46 || eqb b 43 || eqb b 45
 
+abbrev pub segment : List ℕ → Bool
+segment [] = true
+segment (b ∷ rest) = allowed b && segment rest
+
+abbrev pub valid_app : List ℕ → Bool
+valid_app xs = ltb 0 (length xs) && leb (length xs) 32 && segment xs
+
 -- depth counts the current segment, width counts its bytes so far.
 abbrev pub path : ℕ → ℕ → List ℕ → Bool
 path depth width [] = ltb 0 width

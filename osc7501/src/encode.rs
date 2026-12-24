@@ -1,6 +1,6 @@
 //! Strict writer. Reject inconsistent fields instead of silently losing data.
 use crate::model::*;
-use crate::{text, valid_id};
+use crate::{text, valid_app, valid_id};
 
 pub(crate) fn validate_id(id: Option<&str>) -> Result<(), Error> {
     if let Some(path) = id {

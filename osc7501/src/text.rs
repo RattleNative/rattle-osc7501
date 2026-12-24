@@ -1,5 +1,5 @@
 //! Base64 of single-line UTF-8. Check both the wire and decoded byte limits.
-use crate::base64::{digit, join, split, symbol};
+use crate::base64::{canonical_tail, decode_block, encode_block};
 
 pub(crate) fn single_line(text: &str) -> bool {
     !text
@@ -22,12 +22,14 @@ pub(crate) fn decode(input: &[u8], limit: usize) -> Option<String> {
     }
     let mut out = Vec::with_capacity(size);
     for part in input[..len].chunks(4) {
-        let a = digit(part[0]);
-        let b = digit(part[1]);
-        let c = part.get(2).map(|v| digit(*v)).unwrap_or(0);
-        let d = part.get(3).map(|v| digit(*v)).unwrap_or(0);
-        let (x, y, z) = join(a, b, c, d)?;
-        if (part.len() == 2 && y != 0) || (part.len() < 4 && z != 0) {
+        // 'A' represents the zero sextet omitted from a partial block.
+        let (x, y, z) = decode_block(
+            part[0],
+            part[1],
+            part.get(2).copied().unwrap_or(b'A'),
+            part.get(3).copied().unwrap_or(b'A'),
+        )?;
+        if !canonical_tail(part.len(), y, z) {
             return None;
         }
         out.push(x);
@@ -44,15 +46,15 @@ pub(crate) fn decode(input: &[u8], limit: usize) -> Option<String> {
 
 pub(crate) fn append(out: &mut Vec<u8>, input: &[u8]) {
     for part in input.chunks(3) {
-        let (w, x, y, z) = split(
+        let (w, x, y, z) = encode_block(
             part[0],
             part.get(1).copied().unwrap_or(0),
             part.get(2).copied().unwrap_or(0),
         );
-        out.push(symbol(w));
-        out.push(symbol(x));
-        out.push(if part.len() > 1 { symbol(y) } else { b'=' });
-        out.push(if part.len() > 2 { symbol(z) } else { b'=' });
+        out.push(w);
+        out.push(x);
+        out.push(if part.len() > 1 { y } else { b'=' });
+        out.push(if part.len() > 2 { z } else { b'=' });
     }
 }
 
@@ -82,6 +84,7 @@ fn padding_and_utf8() {
 
 #[test]
 fn alphabet_and_partial_blocks() {
+    use crate::base64::{digit, symbol};
     let alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     for byte in 0..=255u8 {
         let index = alphabet.iter().position(|b| *b == byte);
@@ -92,8 +95,8 @@ fn alphabet_and_partial_blocks() {
     }
     for x in 0..=255u8 {
         for y in 0..=255u8 {
-            let (a, b, c, d) = split(x, y, 0);
-            assert_eq!(join(a, b, c, d), Some((x, y, 0)));
+            let (a, b, c, d) = encode_block(x, y, 0);
+            assert_eq!(decode_block(a, b, c, d), Some((x, y, 0)));
         }
     }
     for bad in ["?AAA", "A?AA", "AA?A", "AAA?", "QQ==="] {
