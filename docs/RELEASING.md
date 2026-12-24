@@ -1,0 +1,53 @@
+# Source releases
+
+Use the Git tag that matches the version in `MODULE.bazel`. The source workflow
+checks a preview on pull requests and main. On a new version tag it also saves
+the tarball and checksum as a workflow artifact. Publication is manual.
+
+## Package a tag locally
+
+Run from the repository root with Bash, Git, gzip and GNU coreutils. This also
+works for tags created before the workflow was added.
+
+```bash
+tools/package-source.sh v0.9.0
+cd build/source/v0.9.0
+sha256sum -c rattle_osc7501-0.9.0.tar.gz.sha256
+```
+
+The script reads the tagged commit, including both licenses and the test
+fixtures. Local edits and build outputs are excluded. Use `tools/package-source.sh HEAD`
+for a preview under `build/source/HEAD`. Only publish a tagged build.
+
+## Prepare GitHub Release assets
+
+Use the inner `.tar.gz` file from the workflow artifact or the local build.
+Keep the Wasm ZIP and include both files in one `SHA256SUMS` manifest.
+For v0.9.0, run these commands from the output directory above to verify
+the published Wasm ZIP before preparing the combined manifest.
+
+```bash
+gh release download v0.9.0 -p 'rattle-osc7501-v0.9.0-wasm.zip' -p SHA256SUMS
+sha256sum -c SHA256SUMS
+sha256sum rattle-osc7501-v0.9.0-wasm.zip rattle_osc7501-0.9.0.tar.gz > SHA256SUMS
+sha256sum -c SHA256SUMS
+```
+
+Attach the tarball and updated manifest to the matching release. Keep the
+published tarball unchanged. Compression tools can produce different bytes
+for the same source tree.
+
+## Registry integration
+
+For v0.9.0, set `strip_prefix` to `rattle_osc7501-0.9.0` and use the release
+asset URL for the tarball. Compute Bazel's integrity value from the exact
+file being published.
+
+```bash
+printf 'sha256-'
+openssl dgst -sha256 -binary rattle_osc7501-0.9.0.tar.gz | openssl base64 -A
+printf '\n'
+```
+
+Consumers still need to configure the Rattle toolchain in the root module.
+See the [Bazel example](../README.md#use-the-library-in-another-bazel-module).

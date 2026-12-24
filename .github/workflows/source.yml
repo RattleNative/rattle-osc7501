@@ -1,0 +1,43 @@
+name: Source archive
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Package and check the committed sources
+        env:
+          REVISION: ${{ github.ref_type == 'tag' && github.ref_name || 'HEAD' }}
+        run: |
+          tools/package-source.sh "$REVISION"
+          cd "build/source/$REVISION"
+          sha256sum -c *.sha256
+          archives=(*.tar.gz)
+          archive=${archives[0]}
+          tar -xzf "$archive"
+          cd "${archive%.tar.gz}"
+          cmp MODULE.bazel "$GITHUB_WORKSPACE/MODULE.bazel"
+          test -f osc7501/BUILD.bazel
+          test -f osc7501/src/lib.rt
+          test -f LICENSE
+          test -f tests/fixtures/LICENSE-MIT
+          test -x check.sh
+      - uses: actions/upload-artifact@v6
+        if: github.ref_type == 'tag'
+        with:
+          name: source-${{ github.ref_name }}
+          path: |
+            build/source/${{ github.ref_name }}/*.tar.gz
+            build/source/${{ github.ref_name }}/*.sha256
+          if-no-files-found: error

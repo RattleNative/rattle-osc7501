@@ -56,6 +56,8 @@ rattle_binary(
 
 Put your program in `src/main.rs` or `src/main.rt`. Run `../rattle/rattle/build/bazel run //:status` from your project root.
 
+For source archives, checksums and Bazel registry metadata, see the [source release guide](docs/RELEASING.md).
+
 ## Choose an entry point
 
 | Input | API | Result |
