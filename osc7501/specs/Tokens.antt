@@ -1,6 +1,6 @@
 from Rattle.osc7501.types use model-State as State, Idle, Working, Done, Blocked, Error,
     model-Kind as Kind, Permission, Question, Auth
-from RattleGenerated.Prelude use Bool, cond, eqb, [], ◌∷◌, List, ℕ, Option, Some, None, ◌≡◌, refl
+from RattleGenerated.Prelude use Bool, true, false, cond, eqb, [], ◌∷◌, List, ℕ, Option, Some, None, ◌≡◌, refl
 
 from Rattle.core.specs.Traits.Cmp use list_eq
 
@@ -44,3 +44,12 @@ pub kind_roundtrip : (t : Kind) → parse_kind (kind t) ≡ Some t
 kind_roundtrip Permission = refl
 kind_roundtrip Question = refl
 kind_roundtrip Auth = refl
+
+abbrev pub allows_kind : State → Bool
+allows_kind Blocked = true
+allows_kind _ = false
+
+abbrev pub allows_progress : State → Bool
+allows_progress Working = true
+allows_progress Blocked = true
+allows_progress _ = false

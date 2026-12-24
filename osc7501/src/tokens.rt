@@ -3,6 +3,20 @@ use crate::{Kind, State};
 
 impl State {
     #[total]
+    pub(crate) fn allows_kind(self) -> bool
+        ensures { result ≡ specs.tokens.allows_kind self }
+    {
+        matches!(self, Self::Blocked)
+    }
+
+    #[total]
+    pub(crate) fn allows_progress(self) -> bool
+        ensures { result ≡ specs.tokens.allows_progress self }
+    {
+        matches!(self, Self::Working | Self::Blocked)
+    }
+
+    #[total]
     pub fn name(self) -> &'static str
         ensures { result.now ≡ specs.tokens.state self }
     {

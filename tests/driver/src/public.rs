@@ -17,6 +17,7 @@ fn reject(store: &mut Store, report: Report, error: Error) {
 pub fn check() {
     feature_detection();
     report_chunks();
+    report_fields();
     assert_eq!(
         decode(b"\x1b]7501;state=done:msg=====\x07", Direction::ToTerminal),
         Err(Error::Message)
@@ -139,6 +140,33 @@ fn report_chunks() {
                 events.extend(scanner.feed(&wire[split..]));
                 assert_eq!(events, vec![Output::Sequence(Ok(message.clone()), end)]);
                 assert!(scanner.finish().is_empty());
+            }
+        }
+    }
+}
+
+// Enumerate the entire state, kind and legal progress domain, including absence.
+fn report_fields() {
+    for state in [State::Idle, State::Working, State::Done, State::Blocked, State::Error] {
+        for kind in [None, Some(Kind::Permission), Some(Kind::Question), Some(Kind::Auth)] {
+            for value in 0..=101u8 {
+                let mut report = Report::new(state);
+                report.kind = kind;
+                if value <= 100 {
+                    report.progress = Some(value);
+                }
+                let message = Message::Report(report);
+                for end in [Terminator::Bel, Terminator::St] {
+                    let result = encode(&message, end);
+                    if kind.is_some() && state != State::Blocked {
+                        assert_eq!(result, Err(Error::Kind));
+                    } else if value <= 100 && !matches!(state, State::Working | State::Blocked) {
+                        assert_eq!(result, Err(Error::Progress));
+                    } else {
+                        let wire = result.unwrap();
+                        assert_eq!(decode(&wire, Direction::ToTerminal), Ok((message.clone(), end)));
+                    }
+                }
             }
         }
     }

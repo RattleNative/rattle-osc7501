@@ -112,10 +112,10 @@ fn report(body: &[u8]) -> Result<Message, Error> {
         return Ok(Message::Clear(id));
     }
     let state = State::parse(state).ok_or(Error::State)?;
-    if state != State::Blocked {
+    if !state.allows_kind() {
         kind = None;
     }
-    if !matches!(state, State::Working | State::Blocked) {
+    if !state.allows_progress() {
         progress = None;
     }
     Ok(Message::Report(Report {

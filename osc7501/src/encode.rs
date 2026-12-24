@@ -25,11 +25,11 @@ pub(crate) fn validate(r: &Report) -> Result<(), Error> {
             return Err(Error::App);
         }
     }
-    if r.kind.is_some() && r.state != State::Blocked {
+    if r.kind.is_some() && !r.state.allows_kind() {
         return Err(Error::Kind);
     }
     if let Some(n) = r.progress {
-        if n > 100 || !matches!(r.state, State::Working | State::Blocked) {
+        if n > 100 || !r.state.allows_progress() {
             return Err(Error::Progress);
         }
     }
