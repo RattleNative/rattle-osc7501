@@ -1,6 +1,6 @@
 -- Standard Base64 alphabet. 64 marks an invalid input character.
 from RattleGenerated.Prelude use
-    Bool, Option, Some, None, cond, eqb, leb, ltb, ℕ, ◌&&◌, ◌+◌, ◌-◌, ◌<◌, ◌≡◌, ◌*◌, ◌/◌, ◌%◌, List, [], ◌∷◌, ⊤, refl
+    Bool, not, ◌||◌, Option, Some, None, cond, eqb, leb, ltb, ℕ, ◌&&◌, ◌+◌, ◌-◌, ◌<◌, ◌≡◌, ◌*◌, ◌/◌, ◌%◌, List, [], ◌∷◌, ⊤, refl
 
 abbrev pub symbol : ℕ → ℕ
 symbol n = cond (ltb n 26) (65 + n)
@@ -93,3 +93,10 @@ roundtrip (a ∷ []) h = rw (one_byte a h.0) (grind)
 roundtrip (a ∷ b ∷ []) h = rw (two_bytes a b h.0 h.1.0)
 roundtrip (a ∷ b ∷ c ∷ tail) h =
     rw (wire_roundtrip a b c h.0 h.1.0 h.1.1.0, roundtrip tail h.1.1.1)
+
+-- The first argument excludes trailing '=' bytes. Accept either no padding
+-- or exactly enough padding to finish the final quartet.
+abbrev pub size : ℕ → ℕ → Option ℕ
+size n total = cond (leb n total && leb (total - n) 2 &&
+    (eqb n total || eqb (total % 4) 0) && not (eqb (n % 4) 1))
+    (Some (n / 4 * 3 + (n % 4 - 1))) None

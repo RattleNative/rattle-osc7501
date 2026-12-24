@@ -62,3 +62,15 @@ pub(crate) fn canonical_tail(len: usize, y: u8, z: u8) -> bool
     if len == 3 { return z == 0; }
     len == 4
 }
+
+/// Check padding and compute the allocation size without rounding up the input.
+#[total]
+pub(crate) fn decoded_size(n: usize, total: usize) -> Option<usize>
+    ensures { result ≡ specs.base64.size n total }
+{
+    if n > total || total - n > 2 || (n != total && total % 4 != 0) || n % 4 == 1 {
+        return None;
+    }
+    let tail = n % 4;
+    Some(n / 4 * 3 + if tail == 0 { 0 } else { tail - 1 })
+}

@@ -12,11 +12,7 @@ pub(crate) fn decode(input: &[u8], limit: usize) -> Option<String> {
     while len > 0 && input[len - 1] == b'=' {
         len -= 1;
     }
-    if len % 4 == 1 || input.len() - len > 2 || (len < input.len() && input.len() % 4 != 0) {
-        return None;
-    }
-    // A partial block can only be the last one. Its unused bits must be zero.
-    let size = len / 4 * 3 + (len % 4).saturating_sub(1);
+    let size = crate::base64::decoded_size(len, input.len())?;
     if size > limit {
         return None;
     }
@@ -102,4 +98,20 @@ fn alphabet_and_partial_blocks() {
     for bad in ["?AAA", "A?AA", "AA?A", "AAA?", "QQ==="] {
         assert!(decode(bad.as_bytes(), 4).is_none());
     }
+}
+
+#[test]
+fn padding_lengths() {
+    for n in 0..=16 {
+        for total in 0..=20 {
+            let padded = (n + 3) / 4 * 4;
+            let expected = if n % 4 != 1 && (total == n || total == padded) {
+                Some(n * 3 / 4)
+            } else {
+                None
+            };
+            assert_eq!(crate::base64::decoded_size(n, total), expected);
+        }
+    }
+    assert_eq!(crate::base64::decoded_size(usize::MAX, usize::MAX), Some(usize::MAX / 4 * 3 + 2));
 }
