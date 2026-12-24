@@ -105,18 +105,6 @@ pub enum Terminator {
     Bel,
 }
 
-impl Terminator {
-    pub fn bytes(self) -> &'static [u8] {
-        match self {
-            Self::St => b"\x1b\\",
-            Self::Bel => b"\x07",
-        }
-    }
-    pub fn max_body(self) -> usize {
-        MAX_SEQUENCE - PREFIX.len() - self.bytes().len()
-    }
-}
-
 pub const MAX_SEQUENCE: usize = 4096;
 pub const PREFIX: &[u8] = b"\x1b]7501;";
 pub(crate) const MAX_MSG: usize = 2048;

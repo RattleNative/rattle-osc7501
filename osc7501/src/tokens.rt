@@ -1,5 +1,5 @@
 //! Canonical state and kind tokens shared by reports and capabilities.
-use crate::{Kind, State};
+use crate::{Kind, MAX_SEQUENCE, PREFIX, State, Terminator};
 
 impl State {
     #[total]
@@ -60,5 +60,23 @@ impl Kind {
         if s == Self::Question.name().as_bytes() { return Some(Self::Question); }
         if s == Self::Auth.name().as_bytes() { return Some(Self::Auth); }
         None
+    }
+}
+
+impl Terminator {
+    #[total]
+    pub fn bytes(self) -> &'static [u8]
+        ensures { result.now ≡ specs.tokens.ending self }
+    {
+        match self {
+            Self::St => b"\x1b\\",
+            Self::Bel => b"\x07",
+        }
+    }
+    #[total]
+    pub fn max_body(self) -> usize
+        ensures { result + 7 + length (specs.tokens.ending self) ≡ 4096 }
+    {
+        MAX_SEQUENCE - PREFIX.len() - self.bytes().len()
     }
 }

@@ -1,5 +1,5 @@
 from Rattle.osc7501.types use model-State as State, Idle, Working, Done, Blocked, Error,
-    model-Kind as Kind, Permission, Question, Auth
+    model-Kind as Kind, Permission, Question, Auth, model-Terminator as Terminator, Bel, St
 from RattleGenerated.Prelude use Bool, true, false, cond, eqb, [], ◌∷◌, List, ℕ, Option, Some, None, ◌≡◌, refl
 
 from Rattle.core.specs.Traits.Cmp use list_eq
@@ -53,3 +53,7 @@ abbrev pub allows_progress : State → Bool
 allows_progress Working = true
 allows_progress Blocked = true
 allows_progress _ = false
+
+abbrev pub ending : Terminator → List ℕ
+ending St = [ 27, 92 ]
+ending Bel = [ 7 ]
