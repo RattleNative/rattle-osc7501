@@ -1,0 +1,56 @@
+//! One scanner transition. The caller owns buffered bytes and decoded messages.
+pub(crate) enum Action {
+    Wait,
+    Start,
+    Reset,
+    Pass(usize, bool),
+    Keep,
+    Bell,
+    Stop,
+}
+
+// Return the prefix length to release and whether to pass the current byte.
+// A new ESC can begin a prefix even after a mismatch.
+#[total]
+fn prefix(n: usize, b: u8) -> (usize, bool, Action)
+    ensures { result ≡ specs.stream.prefix n b }
+    ensures bound { result.0 ≤ 7 }
+    ensures release { specs.stream.releases result.2 n }
+{
+    let matches = (n == 0 && b == 27) || (n == 1 && b == b']') ||
+        (n == 2 && b == b'7') || (n == 3 && b == b'5') ||
+        (n == 4 && b == b'0') || (n == 5 && b == b'1') ||
+        (n == 6 && b == b';');
+    if matches { return (n + 1, false, Action::Start); }
+    if b == 27 { return (1, false, Action::Pass(n, false)); }
+    let opaque = n == 1 && (b == b'P' || b == b'X' || b == b'^' || b == b'_');
+    (0, opaque, Action::Pass(n, true))
+}
+
+/// State is (matched prefix length, opaque string, pending ESC, wire length).
+#[total]
+pub(crate) fn step(n: usize, opaque: bool, escape: bool, len: usize, b: u8)
+    -> (usize, bool, bool, usize, Action)
+    ensures { result ≡ specs.stream.step n opaque escape len b }
+    ensures bounds { (result.0 ≤ 7) × (result.3 ≤ 4089) }
+    ensures release { specs.stream.releases result.4 6 }
+{
+    let cancel = b == 24 || b == 26;
+    if opaque {
+        let done = cancel || (escape && b == 92);
+        return (0, !done, b == 27, 0, Action::Pass(0, true));
+    }
+    if n == 7 {
+        if !escape {
+            if b == 7 { return (0, false, false, 0, Action::Bell); }
+            if cancel { return (0, false, false, 0, Action::Reset); }
+            if b == 27 { return (7, false, true, len.min(4089), Action::Wait); }
+            let (next, keep) = crate::body_step(len, b);
+            return (7, false, false, next, if keep { Action::Keep } else { Action::Wait });
+        }
+        if b == 92 { return (0, false, false, 0, Action::Stop); }
+    }
+    let start = if n >= 7 { 1 } else { n };
+    let (matched, opaque, action) = prefix(start, b);
+    (matched, opaque, false, 0, action)
+}

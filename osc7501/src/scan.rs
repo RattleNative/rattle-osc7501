@@ -66,58 +66,34 @@ impl Scanner {
     // Chunk boundaries only flush passthrough bytes. All protocol state
     // changes happen here, once per byte, in input order.
     fn step(&mut self, b: u8, events: &mut Vec<Output>, bytes: &mut Vec<u8>) {
-        // DCS, SOS, PM, and APC payloads are opaque through ST or cancellation.
-        if self.opaque {
-            bytes.push(b);
-            if (self.escape && b == b'\\') || matches!(b, 0x18 | 0x1a) {
-                self.reset();
-            } else {
-                self.escape = b == 0x1b;
-            }
-            return;
-        }
-        if self.matched == PREFIX.len() {
-            if self.escape {
-                if b == b'\\' {
-                    flush(events, bytes);
-                    events.push(self.complete(Terminator::St));
-                    return;
+        use crate::framing::{Action, step};
+        let (matched, opaque, escape, len, action) =
+            step(self.matched, self.opaque, self.escape, self.wire_len, b);
+        self.matched = matched;
+        self.opaque = opaque;
+        self.escape = escape;
+        match action {
+            Action::Wait => {}
+            // A failed ST can restart prefix matching with its pending ESC.
+            Action::Start | Action::Reset => self.body.clear(),
+            Action::Pass(count, pass) => {
+                self.body.clear();
+                bytes.extend_from_slice(&PREFIX[..count]);
+                if pass {
+                    bytes.push(b);
                 }
-                // An ESC without a backslash starts another escape sequence.
-                self.reset();
-                self.matched = 1;
-            } else {
-                match b {
-                    7 => {
-                        flush(events, bytes);
-                        events.push(self.complete(Terminator::Bel));
-                    }
-                    0x18 | 0x1a => self.reset(),
-                    0x1b => self.escape = true,
-                    _ => {
-                        // Ignored C0 controls still count toward the frame limit.
-                        let (next, keep) = crate::body_step(self.wire_len, b);
-                        self.wire_len = next;
-                        if keep {
-                            self.body.push(b);
-                        }
-                    }
-                }
-                return;
+            }
+            Action::Keep => self.body.push(b),
+            Action::Bell => {
+                flush(events, bytes);
+                events.push(self.complete(Terminator::Bel));
+            }
+            Action::Stop => {
+                flush(events, bytes);
+                events.push(self.complete(Terminator::St));
             }
         }
-        if b == PREFIX[self.matched] {
-            self.matched += 1;
-        } else {
-            bytes.extend_from_slice(&PREFIX[..self.matched]);
-            self.opaque = self.matched == 1 && matches!(b, b'P' | b'X' | b'^' | b'_');
-            if b == 0x1b {
-                self.matched = 1;
-            } else {
-                self.matched = 0;
-                bytes.push(b);
-            }
-        }
+        self.wire_len = len;
     }
 
     /// At EOF, release a partial prefix and discard an incomplete OSC 7501.
@@ -199,6 +175,28 @@ fn saturation_and_eof_boundaries() {
             assert_eq!(result.is_ok(), extra == 0);
             assert_eq!(actual, end);
             assert!(scanner.finish().is_empty());
+        }
+    }
+}
+
+#[test]
+fn every_prefix_transition() {
+    use crate::framing::{Action, step};
+
+    for n in 0..PREFIX.len() {
+        for b in 0..=255u8 {
+            let (matched, opaque, escape, len, action) = step(n, false, false, 0, b);
+            assert!(!escape && len == 0);
+            if b == PREFIX[n] {
+                assert_eq!(matched, n + 1);
+                assert!(!opaque && matches!(action, Action::Start));
+            } else {
+                let restart = b == PREFIX[0];
+                assert_eq!(matched, if restart { 1 } else { 0 });
+                assert_eq!(opaque, n == 1 && matches!(b, b'P' | b'X' | b'^' | b'_'));
+                let Action::Pass(count, pass) = action else { panic!() };
+                assert_eq!((count, pass), (n, !restart));
+            }
         }
     }
 }

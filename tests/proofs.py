@@ -44,6 +44,8 @@ if __name__ == "__main__":
     reject("src/tokens.rt", "return Some(Self::Idle)", "return Some(Self::Done)",
            "`tokens-impl-State-parse` has goals")
     reject("src/lib.rt", "app.len() > 32", "app.len() > 33", "`valid_app` has goals")
+    reject("src/framing.rt", "b == 24 || b == 26", "b == 24 || b == 25",
+           "`framing-step` has goals")
     reject("src/lib.rt", "b >= 0x20", "b > 0x20", "`body_step` has goals")
     reject("src/lib.rt", "n <= 4088", "n <= 4089", "`count_body` has goals")
     reject("src/records.rt", "crate::State::Idle => !drop_idle", "crate::State::Idle => drop_idle",

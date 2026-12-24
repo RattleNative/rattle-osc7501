@@ -1,3 +1,5 @@
+from Rattle.osc7501.types use framing-Action as Action, Wait, Start, Reset, Pass, Keep, Bell, Stop
+from RattleGenerated.Prelude use not, eqb, true, false, ◌||◌, ◌≤◌, ⊤
 from std.List use append_assoc
 from RattleGenerated.Prelude use Bool, ◌&&◌, List, [], cond, leb, ℕ, ◌++◌, ◌+◌, ◌∷◌, ◌≡◌, refl
 
@@ -34,3 +36,41 @@ pub body_chunks : (n : ℕ) (xs ys : List ℕ) →
     let left = run store_byte n xs in let right = run store_byte left.0 ys in
     run store_byte n (xs ++ ys) ≡ (right.0, left.1 ++ right.1)
 body_chunks n xs ys = chunks store_byte n xs ys
+
+
+abbrev pub matches : ℕ → ℕ → Bool
+matches n b = (eqb n 0 && eqb b 27) || (eqb n 1 && eqb b 93) ||
+    (eqb n 2 && eqb b 55) || (eqb n 3 && eqb b 53) || (eqb n 4 && eqb b 48) ||
+    (eqb n 5 && eqb b 49) || (eqb n 6 && eqb b 59)
+
+abbrev pub prefix : ℕ → ℕ → ℕ × Bool × Action
+prefix n b = cond (matches n b) (n + 1, false, Start)
+    (cond (eqb b 27) (1, false, Pass n false)
+        (0, eqb n 1 && (eqb b 80 || eqb b 88 || eqb b 94 || eqb b 95), Pass n true))
+
+abbrev pub step : ℕ → Bool → Bool → ℕ → ℕ → ℕ × Bool × Bool × ℕ × Action
+step n opaque escape len b =
+    let cancel = eqb b 24 || eqb b 26 in
+    let esc = eqb b 27 in let st = escape && eqb b 92 in
+    let p = prefix (cond (leb 7 n) 1 n) b in
+    let k = body len b in
+    cond opaque (0, not (cancel || st), esc, 0, Pass 0 true)
+    (cond (eqb n 7 && st) (0, false, false, 0, Stop)
+    (cond (eqb n 7 && not escape)
+        (cond (eqb b 7) (0, false, false, 0, Bell)
+        (cond cancel (0, false, false, 0, Reset)
+        (cond esc (7, false, true, cond (leb len 4089) len 4089, Wait)
+            (7, false, false, k.0, cond k.1 Keep Wait))))
+        (p.0, p.1, false, 0, p.2)))
+
+abbrev pub transition : (ℕ × Bool × Bool × ℕ) → ℕ → (ℕ × Bool × Bool × ℕ) × List (Action × ℕ)
+transition s b = let t = step s.0 s.1 s.2 s.3 b in ((t.0, t.1, t.2, t.3), [ (t.4, b) ])
+
+pub frame_chunks : (s : ℕ × Bool × Bool × ℕ) (xs ys : List ℕ) →
+    let left = run transition s xs in let right = run transition left.0 ys in
+    run transition s (xs ++ ys) ≡ (right.0, left.1 ++ right.1)
+frame_chunks s xs ys = chunks transition s xs ys
+
+abbrev pub releases : Action → ℕ → Type 0
+releases (Pass k _) n = k ≤ n
+releases _ _ = ⊤
