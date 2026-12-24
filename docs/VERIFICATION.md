@@ -24,9 +24,22 @@ Run `./check.sh` with the compiler and Bazel described in the [native workflow](
 
 ## Proof boundary
 
-The pinned [Rattle reference](https://github.com/relationalproof/rattle/blob/5584ef617bb750a2ec46247d2822e75f1314264c/rattle/docs/REFERENCE.md) defines `#![total]` and `#![never_panics]` as crate defaults. This crate uses neither. Only functions marked `#[total]` carry the additional termination and panic-freedom claims under Rattle's assumptions. The store contracts describe returned results. There is no end-to-end proof that the complete parser, writer, scanner, and public store wrapper implement every rule of revision 0.4. Compiler backends, the JavaScript adapter, and the host application are outside the proof boundary. Rattle is a [research preview](https://github.com/anthropics/rattle#security-considerations).
+The pinned [Rattle reference](https://github.com/relationalproof/rattle/blob/5584ef617bb750a2ec46247d2822e75f1314264c/rattle/docs/REFERENCE.md) defines `#![total]` and `#![never_panics]` as crate defaults. This crate uses neither. Only functions marked `#[total]` carry the additional termination and panic-freedom claims under Rattle's assumptions. The store contracts describe returned results. There is no end-to-end proof that the complete parser, writer, scanner, and public store wrapper implement every rule of revision 0.4. The JavaScript adapter and host application are outside the proof boundary. Rattle is a [research preview](https://github.com/anthropics/rattle#security-considerations).
 
 After a successful build, run `python3 tests/proofs.py`. It creates temporary Bazel packages and checks that seven mutations covering the list theorem, symbol order, unused bits, app length, control filtering, body limit and idle policy each fail with the expected proof diagnostic. A missing compiler or an unrelated build failure fails this test.
+
+## How far the native proof reaches
+
+The [community ledger](https://madewithrattle.com/p/rattle-osc7501) separates four questions. Its review status is independent of our CI. Run `./check.sh` followed by `python3 tests/native_evidence.py` on x86-64 Linux. The Native Rattle job records the executable digest in its summary.
+
+| Layer | Evidence and limit |
+|---|---|
+| Contract | Read each function's postconditions and the definitions above. Mutation tests check that specific wrong implementations fail. A contract for one function says nothing about unrelated APIs. |
+| MIR | Rattle checks the library theorem and typing. Contracts refer to MIR. Correct translation from source to MIR remains an assumption. |
+| x86 bytes | The [status example](../examples/status/BUILD.bazel) has a whole-program verdict that includes the library. CI compares the executable to the verdict output, checks the ELF architecture and runs it. A library archive has no standalone executable. |
+| x86 model | The verdict uses checked Linux logic. The [backend theorem](https://github.com/relationalproof/rattle/blob/5584ef617bb750a2ec46247d2822e75f1314264c/rattle/compiler/backend/refinement/README.md) relates the native executable to MIR under the [threat model](https://github.com/relationalproof/rattle/blob/5584ef617bb750a2ec46247d2822e75f1314264c/rattle/docs/THREAT_MODEL.md). CI does not independently verify the compiler binary or the model against hardware. |
+
+This evidence concerns one native build. It does not establish that every API has a functional contract, that every consumer has a verified build, or that the Wasm artifact shares the native backend guarantee.
 
 ## Runtime checks
 

@@ -50,6 +50,10 @@ jobs:
         if: matrix.suite == 'verify'
         working-directory: protocol
         run: ./check.sh
+      - name: Check native proof and executable evidence
+        if: matrix.suite == 'verify'
+        working-directory: protocol
+        run: python3 tests/native_evidence.py >> "$GITHUB_STEP_SUMMARY"
       - name: Check that incorrect proofs and implementations are rejected
         if: matrix.suite == 'verify'
         working-directory: protocol
