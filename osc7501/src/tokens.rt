@@ -1,0 +1,50 @@
+//! Canonical state and kind tokens shared by reports and capabilities.
+use crate::{Kind, State};
+
+impl State {
+    #[total]
+    pub fn name(self) -> &'static str
+        ensures { result.now ≡ specs.tokens.state self }
+    {
+        match self {
+            Self::Idle => "idle",
+            Self::Working => "working",
+            Self::Done => "done",
+            Self::Blocked => "blocked",
+            Self::Error => "error",
+        }
+    }
+    #[total]
+    pub(crate) fn parse(s: &[u8]) -> Option<Self>
+        ensures { result ≡ specs.tokens.parse_state s.now }
+    {
+        if s == Self::Idle.name().as_bytes() { return Some(Self::Idle); }
+        if s == Self::Working.name().as_bytes() { return Some(Self::Working); }
+        if s == Self::Done.name().as_bytes() { return Some(Self::Done); }
+        if s == Self::Blocked.name().as_bytes() { return Some(Self::Blocked); }
+        if s == Self::Error.name().as_bytes() { return Some(Self::Error); }
+        None
+    }
+}
+
+impl Kind {
+    #[total]
+    pub fn name(self) -> &'static str
+        ensures { result.now ≡ specs.tokens.kind self }
+    {
+        match self {
+            Self::Permission => "permission",
+            Self::Question => "question",
+            Self::Auth => "auth",
+        }
+    }
+    #[total]
+    pub(crate) fn parse(s: &[u8]) -> Option<Self>
+        ensures { result ≡ specs.tokens.parse_kind s.now }
+    {
+        if s == Self::Permission.name().as_bytes() { return Some(Self::Permission); }
+        if s == Self::Question.name().as_bytes() { return Some(Self::Question); }
+        if s == Self::Auth.name().as_bytes() { return Some(Self::Auth); }
+        None
+    }
+}

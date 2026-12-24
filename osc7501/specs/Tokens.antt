@@ -1,0 +1,46 @@
+from Rattle.osc7501.types use model-State as State, Idle, Working, Done, Blocked, Error,
+    model-Kind as Kind, Permission, Question, Auth
+from RattleGenerated.Prelude use Bool, cond, eqb, [], ◌∷◌, List, ℕ, Option, Some, None, ◌≡◌, refl
+
+from Rattle.core.specs.Traits.Cmp use list_eq
+
+abbrev pub same : List ℕ → List ℕ → Bool
+same = list_eq eqb
+
+abbrev pub state : State → List ℕ
+state Idle = [ 105, 100, 108, 101 ]
+state Working = [ 119, 111, 114, 107, 105, 110, 103 ]
+state Done = [ 100, 111, 110, 101 ]
+state Blocked = [ 98, 108, 111, 99, 107, 101, 100 ]
+state Error = [ 101, 114, 114, 111, 114 ]
+
+abbrev pub parse_state : List ℕ → Option State
+parse_state xs =
+    cond (same xs (state Idle)) (Some Idle)
+    (cond (same xs (state Working)) (Some Working)
+    (cond (same xs (state Done)) (Some Done)
+    (cond (same xs (state Blocked)) (Some Blocked)
+    (cond (same xs (state Error)) (Some Error) None))))
+
+pub state_roundtrip : (t : State) → parse_state (state t) ≡ Some t
+state_roundtrip Idle = refl
+state_roundtrip Working = refl
+state_roundtrip Done = refl
+state_roundtrip Blocked = refl
+state_roundtrip Error = refl
+
+abbrev pub kind : Kind → List ℕ
+kind Permission = [ 112, 101, 114, 109, 105, 115, 115, 105, 111, 110 ]
+kind Question = [ 113, 117, 101, 115, 116, 105, 111, 110 ]
+kind Auth = [ 97, 117, 116, 104 ]
+
+abbrev pub parse_kind : List ℕ → Option Kind
+parse_kind xs =
+    cond (same xs (kind Permission)) (Some Permission)
+    (cond (same xs (kind Question)) (Some Question)
+    (cond (same xs (kind Auth)) (Some Auth) None))
+
+pub kind_roundtrip : (t : Kind) → parse_kind (kind t) ≡ Some t
+kind_roundtrip Permission = refl
+kind_roundtrip Question = refl
+kind_roundtrip Auth = refl

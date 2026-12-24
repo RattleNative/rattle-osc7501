@@ -40,6 +40,8 @@ if __name__ == "__main__":
            "`base64-decode_block` has goals")
     reject("src/base64.rt", "y == 0 && z == 0", "y == 0 || z == 0",
            "`base64-canonical_tail` has goals")
+    reject("src/tokens.rt", "return Some(Self::Idle)", "return Some(Self::Done)",
+           "`tokens-impl-State-parse` has goals")
     reject("src/lib.rt", "app.len() > 32", "app.len() > 33", "`valid_app` has goals")
     reject("src/lib.rt", "b >= 0x20", "b > 0x20", "`body_step` has goals")
     reject("src/lib.rt", "n <= 4088", "n <= 4089", "`count_body` has goals")

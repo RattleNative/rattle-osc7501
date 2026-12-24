@@ -13,28 +13,6 @@ pub enum State {
     Error,
 }
 
-impl State {
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Idle => "idle",
-            Self::Working => "working",
-            Self::Done => "done",
-            Self::Blocked => "blocked",
-            Self::Error => "error",
-        }
-    }
-    pub(crate) fn parse(s: &[u8]) -> Option<Self> {
-        match s {
-            b"idle" => Some(Self::Idle),
-            b"working" => Some(Self::Working),
-            b"done" => Some(Self::Done),
-            b"blocked" => Some(Self::Blocked),
-            b"error" => Some(Self::Error),
-            _ => None,
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(
     target_arch = "wasm32",
@@ -45,24 +23,6 @@ pub enum Kind {
     Permission,
     Question,
     Auth,
-}
-
-impl Kind {
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Permission => "permission",
-            Self::Question => "question",
-            Self::Auth => "auth",
-        }
-    }
-    pub(crate) fn parse(s: &[u8]) -> Option<Self> {
-        match s {
-            b"permission" => Some(Self::Permission),
-            b"question" => Some(Self::Question),
-            b"auth" => Some(Self::Auth),
-            _ => None,
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

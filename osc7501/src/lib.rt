@@ -8,6 +8,7 @@ mod records;
 mod scan;
 mod store;
 mod text;
+mod tokens;
 
 pub use decode::{decode, decode_body, Direction};
 pub use encode::{encode, feature_probe};
