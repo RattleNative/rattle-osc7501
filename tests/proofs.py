@@ -31,6 +31,8 @@ def reject(path, old, new, diagnostic):
 
 
 if __name__ == "__main__":
+    reject("specs/Lib.antt", "read_progress s w.3", "read_progress s w.4",
+           "no occurrence of the path")
     reject("specs/Base64.antt", "recover (emit xs) ≡ Some xs", "recover (emit xs) ≡ Some []",
            "the goal does not follow")
     reject("src/base64.rt", "decode_block(w, x, y, z) else", "decode_block(w, x, z, y) else",

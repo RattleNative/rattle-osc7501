@@ -1,5 +1,6 @@
+from Rattle.osc7501.types use model-Report as Report, model-Kind as Kind, model-State as State
 from RattleGenerated.Prelude use
-    Bool, List, [], cond, eqb, false, true, leb, length, ltb, ℕ, ◌&&◌, ◌+◌, ◌||◌, ◌∷◌, ◌*◌, ◌-◌, ◌/◌, ◌%◌, ◌≤◌, ◌≡◌, Option, Some, None, take, drop, ◌++◌
+    Bool, List, ⊤, refl, [], cond, eqb, false, true, leb, length, ltb, ℕ, ◌&&◌, ◌+◌, ◌||◌, ◌∷◌, ◌*◌, ◌-◌, ◌/◌, ◌%◌, ◌≤◌, ◌≡◌, Option, Some, None, take, drop, ◌++◌
 pub mod Tokens
 pub use Rattle.osc7501.specs.Tokens as tokens
 pub mod Stream
@@ -73,3 +74,95 @@ pub canonical_report_bound : (id app title msg : ℕ) →
     id ≤ 128 → app ≤ 32 → title ≤ 192 → msg ≤ 2048 →
     72 + id + app + padded_size title + padded_size msg ≤ 3220
 canonical_report_bound id app title msg hi ha ht hm = grind
+
+-- Canonical report values after key recognition and before joining with ':'.
+-- Absence stays distinct from an empty string. UTF-8 and single-line checks
+-- belong to the surrounding text codec.
+abbrev pub Field : Type 0
+Field = Option (List ℕ)
+
+abbrev pub optional : {A B : Type 0} → (A → B) → Option A → Option B
+optional f None = None
+optional f (Some x) = Some (f x)
+
+abbrev pub present : {A : Type 0} → (A → Type 0) → Option A → Type 0
+present p None = ⊤
+present p (Some x) = p x
+
+abbrev pub text_ok : ℕ → List ℕ → Type 0
+text_ok limit xs = base64.bytes xs × (leb (length xs) limit ≡ true) × (ltb 0 (length xs) ≡ true)
+
+abbrev pub admissible : Report → Type 0
+admissible r =
+    present (λ xs. valid xs ≡ true) r.id ×
+    present (λ xs. valid_app xs ≡ true) r.app ×
+    present (λ _. tokens.allows_kind r.state ≡ true) r.kind ×
+    present (λ n. (tokens.allows_progress r.state ≡ true) × (n ≤ 100)) r.progress ×
+    present (text_ok 192) r.title × present (text_ok 2048) r.msg
+
+abbrev pub fields : Report → List ℕ × Field × Field × Field × Field × Field × Field
+fields r = (tokens.state r.state, r.id, optional tokens.kind r.kind, optional printed r.progress,
+    r.app, optional base64.padded r.title, optional base64.padded r.msg)
+
+abbrev pub read_text : ℕ → Field → Option Field
+read_text limit None = Some None
+read_text limit (Some xs) = optional Some (base64.decode xs limit)
+
+pub text_roundtrip : (limit : ℕ) (x : Field) → present (text_ok limit) x →
+    read_text limit (optional base64.padded x) ≡ Some x
+text_roundtrip limit None _ = refl
+text_roundtrip limit (Some xs) h = rw (base64.bounded_roundtrip xs limit h.0, h.1)
+
+abbrev pub read_kind : State → Field → Option Kind
+read_kind s None = None
+read_kind s (Some xs) = cond (tokens.allows_kind s) (tokens.parse_kind xs) None
+
+pub kind_field : (s : State) (k : Option Kind) → present (λ _. tokens.allows_kind s ≡ true) k →
+    read_kind s (optional tokens.kind k) ≡ k
+kind_field s None _ = refl
+kind_field s (Some k) h = rw (h, tokens.kind_roundtrip k)
+
+abbrev pub read_progress : State → Field → Option ℕ
+read_progress s None = None
+read_progress s (Some xs) =
+    cond (tokens.allows_progress s && leb (percent xs) 100) (Some (percent xs)) None
+
+pub progress_field : (s : State) (p : Option ℕ) →
+    present (λ n. (tokens.allows_progress s ≡ true) × (n ≤ 100)) p →
+    read_progress s (optional printed p) ≡ p
+progress_field s None _ = refl
+progress_field s (Some n) h = rw (h.0, progress_roundtrip n h.1) (grind h.1)
+
+abbrev pub checked : (List ℕ → Bool) → Field → Field
+checked valid_value None = None
+checked valid_value (Some xs) = cond (valid_value xs) (Some xs) None
+
+pub checked_field : (f : List ℕ → Bool) (x : Field) → present (λ xs. f xs ≡ true) x →
+    checked f x ≡ x
+checked_field f None _ = refl
+checked_field f (Some xs) h = rw (h)
+
+abbrev pub read_id : Field → Option Field
+read_id None = Some None
+read_id (Some xs) = cond (valid xs) (Some (Some xs)) None
+
+pub id_field : (x : Field) → present (λ xs. valid xs ≡ true) x → read_id x ≡ Some x
+id_field None _ = refl
+id_field (Some xs) h = rw (h)
+
+abbrev pub read_fields : (List ℕ × Field × Field × Field × Field × Field × Field) → Option Report
+read_fields w =
+    elim (read_id w.1) [ None ↦ None | Some id ↦
+    elim (tokens.parse_state w.0) [ None ↦ None | Some s ↦
+    elim (read_text 192 w.5) [ None ↦ None | Some title ↦
+    elim (read_text 2048 w.6) [ None ↦ None | Some msg ↦
+        Some (record { state = s; id = id; kind = read_kind s w.2;
+            progress = read_progress s w.3; app = checked valid_app w.4;
+            title = title; msg = msg; }) ] ] ] ]
+
+pub report_roundtrip : (r : Report) → admissible r → read_fields (fields r) ≡ Some r
+report_roundtrip r h =
+    rw (tokens.state_roundtrip r.state, text_roundtrip 192 r.title h.4,
+        text_roundtrip 2048 r.msg h.5, id_field r.id h.0,
+        checked_field valid_app r.app h.1, kind_field r.state r.kind h.2,
+        progress_field r.state r.progress h.3)

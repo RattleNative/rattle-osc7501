@@ -18,6 +18,7 @@ pub fn check() {
     feature_detection();
     report_chunks();
     report_fields();
+    optional_fields();
     assert_eq!(
         decode(b"\x1b]7501;state=done:msg=====\x07", Direction::ToTerminal),
         Err(Error::Message)
@@ -168,6 +169,31 @@ fn report_fields() {
                     }
                 }
             }
+        }
+    }
+}
+
+fn optional_fields() {
+    for mask in 0..16u8 {
+        let mut report = Report::new(State::Blocked);
+        report.kind = Some(Kind::Permission);
+        report.progress = Some(83);
+        if mask & 1 != 0 {
+            report.id = Some("task/abc".to_string());
+        }
+        if mask & 2 != 0 {
+            report.app = Some("editor".to_string());
+        }
+        if mask & 4 != 0 {
+            report.title = Some("Title: ✓".to_string());
+        }
+        if mask & 8 != 0 {
+            report.msg = Some("Message = ✓".to_string());
+        }
+        let message = Message::Report(report);
+        for end in [Terminator::Bel, Terminator::St] {
+            let wire = encode(&message, end).unwrap();
+            assert_eq!(decode(&wire, Direction::ToTerminal), Ok((message.clone(), end)));
         }
     }
 }
