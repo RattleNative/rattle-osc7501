@@ -1,5 +1,10 @@
 //! OSC 7501 reports, feature detection, stream scanning, and terminal records.
 
+#![never_panics]
+
+#[cfg(test)]
+mod tests;
+
 mod base64;
 mod decode;
 mod encode;
@@ -38,7 +43,9 @@ fn valid_app(app: &[u8]) -> bool
 }
 
 #[test]
-fn app_grammar() {
+fn app_grammar()
+    panics_only_if { ⊤ }
+{
     for n in 0..=33 {
         let app = vec![b'a'; n];
         assert_eq!(valid_app(&app), n > 0 && n <= 32);
@@ -104,7 +111,9 @@ pub fn in_subtree(id: &[u8], parent: &[u8]) -> bool
 }
 
 #[test]
-fn progress_limits() {
+fn progress_limits()
+    panics_only_if { ⊤ }
+{
     assert!(percent(b"") == 101);
     assert!(percent(b"00100") == 100);
     assert!(percent(b"999999999999999999999999") == 101);
@@ -113,7 +122,9 @@ fn progress_limits() {
 }
 
 #[test]
-fn path_boundaries() {
+fn path_boundaries()
+    panics_only_if { ⊤ }
+{
     assert!(in_subtree(b"a", b""));
     assert!(in_subtree(b"a", b"a"));
     assert!(in_subtree(b"a/b/c", b"a"));
@@ -143,7 +154,9 @@ fn print_percent(n: u8) -> Vec<u8>
 }
 
 #[test]
-fn canonical_percentages() {
+fn canonical_percentages()
+    panics_only_if { ⊤ }
+{
     for n in 0..=255u8 {
         let wire = print_percent(n);
         if n > 100 {

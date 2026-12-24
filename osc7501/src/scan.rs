@@ -23,6 +23,8 @@ fn flush(events: &mut Vec<Output>, bytes: &mut Vec<u8>) {
 }
 
 impl Scanner {
+    #[cfg(test)]
+    pub(crate) fn buffered_len(&self) -> usize { self.body.len() }
     pub fn new(direction: Direction) -> Self {
         Self {
             direction,
@@ -104,99 +106,5 @@ impl Scanner {
         }
         self.reset();
         bytes
-    }
-}
-
-#[test]
-fn opaque_strings_and_reset() {
-    let mut scanner = Scanner::new(Direction::ToTerminal);
-    for start in [b'P', b'X', b'^', b'_'] {
-        let mut opaque = vec![0x1b, start];
-        opaque.extend_from_slice(b"\x1b]7501;?\x07\x1b\\");
-        assert_eq!(scanner.feed(&opaque), vec![Output::Bytes(opaque)]);
-    }
-    assert!(scanner.feed(PREFIX).is_empty());
-    assert!(scanner.finish().is_empty());
-    assert_eq!(
-        scanner.feed(b"\x1b]7501;?\x07"),
-        vec![Output::Sequence(Ok(Message::Query), Terminator::Bel)]
-    );
-}
-
-#[test]
-fn count_ignored_bytes_and_recover() {
-    let mut scanner = Scanner::new(Direction::ToTerminal);
-    scanner.feed(PREFIX);
-    scanner.feed(&[0u8; 8192]);
-    assert!(scanner.body.is_empty());
-    assert_eq!(
-        scanner.feed(b"state=done\x07!"),
-        vec![
-            Output::Sequence(Err(Error::Limit), Terminator::Bel),
-            Output::Bytes(vec![b'!'])
-        ]
-    );
-}
-
-#[test]
-fn overlapping_prefix_keeps_the_first_escape() {
-    let mut scanner = Scanner::new(Direction::ToProgram);
-    assert_eq!(
-        scanner.feed(b"\x1b\x1b]7501;?\x07"),
-        vec![
-            Output::Bytes(vec![0x1b]),
-            Output::Sequence(
-                Ok(Message::Reply(crate::Capabilities::default())),
-                Terminator::Bel
-            )
-        ]
-    );
-}
-
-#[test]
-fn saturation_and_eof_boundaries() {
-    let limit = Terminator::Bel.max_body();
-    assert_eq!(crate::body_step(limit - 1, 0x1f), (limit, false));
-    assert_eq!(crate::body_step(limit - 1, 0x20), (limit, true));
-    assert_eq!(crate::body_step(limit, 0x20), (limit + 1, false));
-    assert_eq!(crate::body_step(usize::MAX, 0xff), (limit + 1, false));
-    for end in [Terminator::St, Terminator::Bel] {
-        for extra in [0, 1] {
-            let mut scanner = Scanner::new(Direction::ToTerminal);
-            let mut body = b"state=idle:x=".to_vec();
-            body.resize(end.max_body() + extra, b'x');
-            assert!(scanner.feed(PREFIX).is_empty());
-            assert!(scanner.feed(&body).is_empty());
-            let events = scanner.feed(end.bytes());
-            assert_eq!(events.len(), 1);
-            let Output::Sequence(ref result, actual) = events[0] else {
-                panic!()
-            };
-            assert_eq!(result.is_ok(), extra == 0);
-            assert_eq!(actual, end);
-            assert!(scanner.finish().is_empty());
-        }
-    }
-}
-
-#[test]
-fn every_prefix_transition() {
-    use crate::framing::{Action, step};
-
-    for n in 0..PREFIX.len() {
-        for b in 0..=255u8 {
-            let (matched, opaque, escape, len, action) = step(n, false, false, 0, b);
-            assert!(!escape && len == 0);
-            if b == PREFIX[n] {
-                assert_eq!(matched, n + 1);
-                assert!(!opaque && matches!(action, Action::Start));
-            } else {
-                let restart = b == PREFIX[0];
-                assert_eq!(matched, if restart { 1 } else { 0 });
-                assert_eq!(opaque, n == 1 && matches!(b, b'P' | b'X' | b'^' | b'_'));
-                let Action::Pass(count, pass) = action else { panic!() };
-                assert_eq!((count, pass), (n, !restart));
-            }
-        }
     }
 }

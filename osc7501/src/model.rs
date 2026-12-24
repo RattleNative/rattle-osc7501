@@ -122,18 +122,3 @@ pub enum Error {
     Kind,
     Framing,
 }
-
-#[test]
-fn names_and_frame_limits() {
-    let all = Capabilities::default();
-    for s in all.states {
-        assert_eq!(State::parse(s.name().as_bytes()), Some(s));
-    }
-    for k in all.kinds {
-        assert_eq!(Kind::parse(k.name().as_bytes()), Some(k));
-    }
-    assert_eq!(Terminator::St.max_body(), 4087);
-    assert_eq!(Terminator::Bel.max_body(), 4088);
-    assert!(!crate::valid_app(b"one/two"));
-    assert!(crate::valid_app(b"agent-1"));
-}

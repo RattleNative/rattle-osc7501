@@ -1,0 +1,439 @@
+//! Runtime checks. Test assertions may panic on failure.
+#![dialect(Rust)]
+use crate::model::*;
+use crate::decode::{decode, decode_body, Direction};
+use crate::encode::{encode, validate, validate_id};
+use crate::scan::{Scanner, Output};
+use crate::store::{Store, Event};
+
+#[test]
+fn role_and_frame()
+    panics_only_if { ⊤ }
+{
+    let frame = b"\x1b]7501;?\x07";
+    assert_eq!(
+        decode(frame, Direction::ToTerminal),
+        Ok((Message::Query, Terminator::Bel))
+    );
+    assert_eq!(
+        decode(frame, Direction::ToProgram),
+        Ok((Message::Reply(Capabilities::default()), Terminator::Bel))
+    );
+    for bad in [
+        "",
+        "\x1b]7501;state=done",
+        "\x1b]7501;state=idle\x07x\x07",
+        "\x1b]7501;?:states=idle\x07",
+    ] {
+        assert!(decode(bad.as_bytes(), Direction::ToTerminal).is_err());
+    }
+    assert!(decode(b"\x1b]7501;state=done\x07", Direction::ToProgram).is_err());
+}
+
+#[test]
+fn duplicates_and_limits()
+    panics_only_if { ⊤ }
+{
+    for bad in [
+        "state=clear:id=:id=ok",
+        "state=clear:msg=A",
+        "state=done:app=123456789012345678901234567890123!",
+    ] {
+        assert!(decode_body(bad.as_bytes(), Terminator::St, Direction::ToTerminal).is_err());
+    }
+    let message = decode_body(
+        b"state=idle:msg=A:msg=SGk",
+        Terminator::Bel,
+        Direction::ToTerminal,
+    )
+    .unwrap();
+    let mut expected = Report::new(State::Idle);
+    expected.msg = Some("Hi".to_string());
+    assert_eq!(message, Message::Report(expected));
+}
+
+#[test]
+fn count_wire_bytes_and_ignore_bad_reply_pairs()
+    panics_only_if { ⊤ }
+{
+    let mut body = b"state=done:x=".to_vec();
+    body.resize(Terminator::Bel.max_body(), b'a');
+    assert!(decode_body(&body, Terminator::Bel, Direction::ToTerminal).is_ok());
+    assert_eq!(
+        decode_body(&body, Terminator::St, Direction::ToTerminal),
+        Err(Error::Limit)
+    );
+    assert_eq!(
+        decode_body(
+            b"?:bad:states=idle!:kinds=auth",
+            Terminator::St,
+            Direction::ToProgram
+        ),
+        Ok(Message::Reply(Capabilities {
+            states: Capabilities::default().states,
+            kinds: vec![Kind::Auth]
+        }))
+    );
+}
+
+#[test]
+fn only_a_standalone_question_mark_selects_feature_detection()
+    panics_only_if { ⊤ }
+{
+    for body in ["?bad:state=done", "?=bad:state=done", " ?x :state=done"] {
+        assert_eq!(
+            decode_body(body.as_bytes(), Terminator::St, Direction::ToTerminal),
+            Ok(Message::Report(Report::new(State::Done)))
+        );
+        assert_eq!(
+            decode_body(body.as_bytes(), Terminator::St, Direction::ToProgram),
+            Err(Error::Framing)
+        );
+    }
+    assert_eq!(
+        decode_body(b" ? :state=done", Terminator::St, Direction::ToTerminal),
+        Err(Error::Framing)
+    );
+}
+
+#[test]
+fn exact_report()
+    panics_only_if { ⊤ }
+{
+    let mut r = Report::new(State::Blocked);
+    r.id = Some("build/test".to_string());
+    r.msg = Some("Why?".to_string());
+    r.progress = Some(0);
+    r.kind = Some(Kind::Question);
+    let wire = encode(&Message::Report(r), Terminator::St).unwrap();
+    assert_eq!(
+        wire.as_slice(),
+        b"\x1b]7501;state=blocked:id=build/test:kind=question:progress=0:msg=V2h5Pw==\x1b\\"
+    );
+    assert_eq!(
+        encode(&Message::Query, Terminator::Bel).unwrap().as_slice(),
+        b"\x1b]7501;?\x07"
+    );
+}
+
+#[test]
+fn reject_bad_fields()
+    panics_only_if { ⊤ }
+{
+    let mut r = Report::new(State::Idle);
+    r.kind = Some(Kind::Auth);
+    assert_eq!(validate(&r), Err(Error::Kind));
+    r.kind = None;
+    r.progress = Some(1);
+    assert_eq!(validate(&r), Err(Error::Progress));
+    r.state = State::Working;
+    r.progress = Some(101);
+    assert_eq!(validate(&r), Err(Error::Progress));
+    r.progress = None;
+    r.title = Some("a\nb".to_string());
+    assert_eq!(validate(&r), Err(Error::Title));
+    r.title = None;
+    r.msg = Some("a".repeat(2049));
+    assert_eq!(validate(&r), Err(Error::Message));
+    r.app = Some("a:b".to_string());
+    assert_eq!(validate(&r), Err(Error::App));
+    assert_eq!(validate_id(Some("")), Err(Error::Id));
+}
+
+#[test]
+fn reply_limits_include_framing()
+    panics_only_if { ⊤ }
+{
+    // With 815 idle entries, the lists fit before the closing fields are added.
+    for n in [815, 820] {
+        let caps = Capabilities {
+            states: vec![State::Idle; n],
+            kinds: Vec::new(),
+        };
+        assert_eq!(
+            encode(&Message::Reply(caps), Terminator::St),
+            Err(Error::Limit)
+        );
+    }
+    let caps = Capabilities {
+        states: Vec::new(),
+        kinds: vec![Kind::Auth; 820],
+    };
+    assert_eq!(
+        encode(&Message::Reply(caps), Terminator::Bel),
+        Err(Error::Limit)
+    );
+}
+
+#[test]
+fn largest_canonical_report()
+    panics_only_if { ⊤ }
+{
+    let msg = Message::Report(Report {
+        state: State::Blocked,
+        id: Some(("a".repeat(32) + "/").repeat(3) + &"d".repeat(29)),
+        kind: Some(Kind::Permission),
+        progress: Some(100),
+        app: Some("a".repeat(32)),
+        title: Some("t".repeat(MAX_TITLE)),
+        msg: Some("m".repeat(MAX_MSG)),
+    });
+    for end in [Terminator::St, Terminator::Bel] {
+        let wire = encode(&msg, end).unwrap();
+        assert_eq!(wire.len(), 3218 + end.bytes().len());
+        assert_eq!(
+            crate::decode(&wire, crate::Direction::ToTerminal),
+            Ok((msg.clone(), end))
+        );
+    }
+}
+
+#[test]
+fn names_and_frame_limits()
+    panics_only_if { ⊤ }
+{
+    let all = Capabilities::default();
+    for s in all.states {
+        assert_eq!(State::parse(s.name().as_bytes()), Some(s));
+    }
+    for k in all.kinds {
+        assert_eq!(Kind::parse(k.name().as_bytes()), Some(k));
+    }
+    assert_eq!(Terminator::St.max_body(), 4087);
+    assert_eq!(Terminator::Bel.max_body(), 4088);
+    assert!(!crate::valid_app(b"one/two"));
+    assert!(crate::valid_app(b"agent-1"));
+}
+
+#[test]
+fn opaque_strings_and_reset()
+    panics_only_if { ⊤ }
+{
+    let mut scanner = Scanner::new(Direction::ToTerminal);
+    for start in [b'P', b'X', b'^', b'_'] {
+        let mut opaque = vec![0x1b, start];
+        opaque.extend_from_slice(b"\x1b]7501;?\x07\x1b\\");
+        assert_eq!(scanner.feed(&opaque), vec![Output::Bytes(opaque)]);
+    }
+    assert!(scanner.feed(PREFIX).is_empty());
+    assert!(scanner.finish().is_empty());
+    assert_eq!(
+        scanner.feed(b"\x1b]7501;?\x07"),
+        vec![Output::Sequence(Ok(Message::Query), Terminator::Bel)]
+    );
+}
+
+#[test]
+fn count_ignored_bytes_and_recover()
+    panics_only_if { ⊤ }
+{
+    let mut scanner = Scanner::new(Direction::ToTerminal);
+    scanner.feed(PREFIX);
+    scanner.feed(&[0u8; 8192]);
+    assert!(scanner.buffered_len() == 0);
+    assert_eq!(
+        scanner.feed(b"state=done\x07!"),
+        vec![
+            Output::Sequence(Err(Error::Limit), Terminator::Bel),
+            Output::Bytes(vec![b'!'])
+        ]
+    );
+}
+
+#[test]
+fn overlapping_prefix_keeps_the_first_escape()
+    panics_only_if { ⊤ }
+{
+    let mut scanner = Scanner::new(Direction::ToProgram);
+    assert_eq!(
+        scanner.feed(b"\x1b\x1b]7501;?\x07"),
+        vec![
+            Output::Bytes(vec![0x1b]),
+            Output::Sequence(
+                Ok(Message::Reply(crate::Capabilities::default())),
+                Terminator::Bel
+            )
+        ]
+    );
+}
+
+#[test]
+fn saturation_and_eof_boundaries()
+    panics_only_if { ⊤ }
+{
+    let limit = Terminator::Bel.max_body();
+    assert_eq!(crate::body_step(limit - 1, 0x1f), (limit, false));
+    assert_eq!(crate::body_step(limit - 1, 0x20), (limit, true));
+    assert_eq!(crate::body_step(limit, 0x20), (limit + 1, false));
+    assert_eq!(crate::body_step(usize::MAX, 0xff), (limit + 1, false));
+    for end in [Terminator::St, Terminator::Bel] {
+        for extra in [0, 1] {
+            let mut scanner = Scanner::new(Direction::ToTerminal);
+            let mut body = b"state=idle:x=".to_vec();
+            body.resize(end.max_body() + extra, b'x');
+            assert!(scanner.feed(PREFIX).is_empty());
+            assert!(scanner.feed(&body).is_empty());
+            let events = scanner.feed(end.bytes());
+            assert_eq!(events.len(), 1);
+            let Output::Sequence(ref result, actual) = events[0] else {
+                panic!()
+            };
+            assert_eq!(result.is_ok(), extra == 0);
+            assert_eq!(actual, end);
+            assert!(scanner.finish().is_empty());
+        }
+    }
+}
+
+#[test]
+fn every_prefix_transition()
+    panics_only_if { ⊤ }
+{
+    use crate::framing::{Action, step};
+
+    for n in 0..PREFIX.len() {
+        for b in 0..=255u8 {
+            let (matched, opaque, escape, len, action) = step(n, false, false, 0, b);
+            assert!(!escape && len == 0);
+            if b == PREFIX[n] {
+                assert_eq!(matched, n + 1);
+                assert!(!opaque && matches!(action, Action::Start));
+            } else {
+                let restart = b == PREFIX[0];
+                assert_eq!(matched, if restart { 1 } else { 0 });
+                assert_eq!(opaque, n == 1 && matches!(b, b'P' | b'X' | b'^' | b'_'));
+                let Action::Pass(count, pass) = action else { panic!() };
+                assert_eq!((count, pass), (n, !restart));
+            }
+        }
+    }
+}
+
+#[test]
+fn updates_and_atomicity()
+    panics_only_if { ⊤ }
+{
+    let mut store = Store::default();
+    let mut r = Report::new(State::Done);
+    r.app = Some("old".to_string());
+    store.apply(Message::Report(r.clone())).unwrap();
+    r.id = Some("sub/job".to_string());
+    r.app = None;
+    store.apply(Message::Report(r.clone())).unwrap();
+    assert_eq!(store.effective_app(Some("sub/job")), Some("old"));
+    assert!(store.effective_app(Some("")).is_none());
+    assert!(store.effective_app(Some("sub//job")).is_none());
+    assert_eq!(store.effective_app(None), Some("old"));
+    let before = store.records().to_vec();
+    r.msg = Some("bad\n".to_string());
+    assert!(store.apply(Message::Report(r)).is_err());
+    assert!(store.apply(Message::Clear(Some("".to_string()))).is_err());
+    store.event(Event::SoftReset);
+    store.apply(Message::Query).unwrap();
+    assert_eq!(store.records(), before.as_slice());
+    let mut replacement = Report::new(State::Working);
+    replacement.app = Some("new".to_string());
+    store.apply(Message::Report(replacement)).unwrap();
+    assert_eq!(store.effective_app(Some("sub/job")), Some("new"));
+    assert_eq!(store.get(None).unwrap().state, State::Working);
+    store.event(Event::Prompt);
+    assert!(store.effective_app(Some("sub/job")).is_none());
+}
+
+#[test]
+fn padding_and_utf8()
+    panics_only_if { ⊤ }
+{
+    for (raw, encoded) in [
+        ("", ""),
+        ("f", "Zg=="),
+        ("fo", "Zm8="),
+        ("foo", "Zm9v"),
+        ("ab>", "YWI+"),
+        ("✓", "4pyT"),
+    ] {
+        let mut wire = Vec::new();
+        crate::text::append(&mut wire, raw.as_bytes());
+        assert_eq!(wire.as_slice(), encoded.as_bytes());
+        assert_eq!(crate::text::decode(&wire, raw.len()).as_deref(), Some(raw));
+    }
+    assert_eq!(crate::text::decode(b"Zm8", 2).as_deref(), Some("fo"));
+    assert!(crate::text::decode(b"Zm8=", 1).is_none());
+    for s in [
+        "A", "AA=", "AAA==", "AA=A", "QR==", "QUJ", "//4=", "AA==", "Cg", "fw==", "woU=",
+    ] {
+        assert!(crate::text::decode(s.as_bytes(), 8).is_none());
+    }
+}
+
+#[test]
+fn alphabet_and_partial_blocks()
+    panics_only_if { ⊤ }
+{
+    use crate::base64::{decode_block, digit, encode_block, symbol};
+    let alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    for byte in 0..=255u8 {
+        let index = alphabet.iter().position(|b| *b == byte);
+        assert_eq!(digit(byte) as usize, index.unwrap_or(64));
+        if let Some(n) = index {
+            assert_eq!(symbol(n as u8), byte);
+        }
+    }
+    for x in 0..=255u8 {
+        for y in 0..=255u8 {
+            let (a, b, c, d) = encode_block(x, y, 0);
+            assert_eq!(decode_block(a, b, c, d), Some((x, y, 0)));
+        }
+    }
+    for bad in ["?AAA", "A?AA", "AA?A", "AAA?", "QQ==="] {
+        assert!(crate::text::decode(bad.as_bytes(), 4).is_none());
+    }
+}
+
+#[test]
+fn padding_lengths()
+    panics_only_if { ⊤ }
+{
+    for n in 0..=16 {
+        for total in 0..=20 {
+            let padded = (n + 3) / 4 * 4;
+            let expected = if n % 4 != 1 && (total == n || total == padded) {
+                Some(n * 3 / 4)
+            } else {
+                None
+            };
+            assert_eq!(crate::base64::decoded_size(n, total), expected);
+        }
+    }
+    assert_eq!(crate::base64::decoded_size(usize::MAX, usize::MAX), Some(usize::MAX / 4 * 3 + 2));
+}
+
+#[test]
+fn unpadded_groups()
+    panics_only_if { ⊤ }
+{
+    use crate::base64::recover;
+
+    for n in 0..=12usize {
+        let input: Vec<u8> = (0..n).map(|i| i.wrapping_mul(71) as u8).collect();
+        let mut wire = b"prefix".to_vec();
+        crate::text::append(&mut wire, &input);
+        assert_eq!(&wire[..6], b"prefix");
+        let payload = &wire[6..];
+        assert_eq!(crate::base64::decode(payload, n), Some(input.clone()));
+        if n > 0 {
+            assert_eq!(crate::base64::decode(payload, n - 1), None);
+        }
+        let mut symbols = payload;
+        while symbols.last() == Some(&b'=') {
+            symbols = &symbols[..symbols.len() - 1];
+        }
+        assert_eq!(recover(symbols, 0), Some(input));
+        for i in 0..symbols.len() {
+            let mut bad = symbols.to_vec();
+            bad[i] = b'=';
+            assert_eq!(recover(&bad, n), None);
+        }
+    }
+    assert_eq!(recover(b"AAAAB", 0), None);
+}

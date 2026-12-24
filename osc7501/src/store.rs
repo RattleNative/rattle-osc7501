@@ -1,8 +1,6 @@
 //! One bounded store per terminal, ordered from oldest to newest update.
 use crate::encode::validate_id;
 use crate::{Error, Message, Report};
-#[cfg(test)]
-use crate::State;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Event {
@@ -77,33 +75,4 @@ impl Store {
             }
         }
     }
-}
-
-#[test]
-fn updates_and_atomicity() {
-    let mut store = Store::default();
-    let mut r = Report::new(State::Done);
-    r.app = Some("old".to_string());
-    store.apply(Message::Report(r.clone())).unwrap();
-    r.id = Some("sub/job".to_string());
-    r.app = None;
-    store.apply(Message::Report(r.clone())).unwrap();
-    assert_eq!(store.effective_app(Some("sub/job")), Some("old"));
-    assert!(store.effective_app(Some("")).is_none());
-    assert!(store.effective_app(Some("sub//job")).is_none());
-    assert_eq!(store.effective_app(None), Some("old"));
-    let before = store.records().to_vec();
-    r.msg = Some("bad\n".to_string());
-    assert!(store.apply(Message::Report(r)).is_err());
-    assert!(store.apply(Message::Clear(Some("".to_string()))).is_err());
-    store.event(Event::SoftReset);
-    store.apply(Message::Query).unwrap();
-    assert_eq!(store.records(), before.as_slice());
-    let mut replacement = Report::new(State::Working);
-    replacement.app = Some("new".to_string());
-    store.apply(Message::Report(replacement)).unwrap();
-    assert_eq!(store.effective_app(Some("sub/job")), Some("new"));
-    assert_eq!(store.get(None).unwrap().state, State::Working);
-    store.event(Event::Prompt);
-    assert!(store.effective_app(Some("sub/job")).is_none());
 }

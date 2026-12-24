@@ -27,10 +27,12 @@ def reject(path, old, new, diagnostic):
         if (result.returncode != 1 or path not in result.stdout
                 or diagnostic not in result.stdout):
             raise RuntimeError(f"Unexpected proof result for {path}\n{result.stdout}")
-        print(f"Rejected the mutation in {path} ({old} → {new})")
+        print(f"Rejected the mutation in {path} ({old!r} → {new!r})")
 
 
 if __name__ == "__main__":
+    reject("src/text.rs", "    !text", "    if text.len() == 11 { panic!() }\n    !text",
+           "`text-single_line` has goals")
     reject("specs/Lib.antt", "read_progress s w.3", "read_progress s w.4",
            "no occurrence of the path")
     reject("specs/Base64.antt", "recover (emit xs) ≡ Some xs", "recover (emit xs) ≡ Some []",

@@ -28,7 +28,9 @@ fn replace(rows: &mut Vec<Report>, cap: usize, slot: Option<usize>, report: Repo
 }
 
 #[test]
-fn invalid_store_parameters_are_atomic() {
+fn invalid_store_parameters_are_atomic()
+    panics_only_if { ⊤ }
+{
     let mut rows = Vec::new();
     let r = Report::new(crate::State::Idle);
     assert!(replace(&mut rows, 64, Some(0), r).is_err());
