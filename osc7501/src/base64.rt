@@ -1,4 +1,4 @@
-//! One standard Base64 block. The text codec handles padding and UTF-8.
+//! Standard Base64 with canonical padding on output and optional padding on input.
 #[total]
 pub(crate) fn symbol(n: u8) -> u8
     ensures { result ≡ specs.base64.symbol n }
@@ -135,4 +135,27 @@ pub(crate) fn recover(input: &[u8], size: usize) -> Option<Vec<u8>>
         rest = tail;
     }
     Some(out)
+}
+
+#[total]
+pub(crate) fn strip(input: &[u8]) -> &[u8]
+    ensures { result.now ≡ specs.base64.strip input.now }
+{
+    let mut rest = input;
+    while let Some((&last, before)) = rest.split_last() {
+        if last != b'=' { return rest; }
+        rest = before;
+    }
+    rest
+}
+
+/// Decode padded or unpadded bytes, checking capacity before allocating.
+#[total]
+pub(crate) fn decode(input: &[u8], limit: usize) -> Option<Vec<u8>>
+    ensures { result ≡ specs.base64.decode input.now limit }
+{
+    let symbols = strip(input);
+    let Some(size) = decoded_size(symbols.len(), input.len()) else { return None; };
+    if size > limit { return None; }
+    recover(symbols, size)
 }

@@ -35,6 +35,7 @@ if __name__ == "__main__":
            "the goal does not follow")
     reject("src/base64.rt", "decode_block(w, x, y, z) else", "decode_block(w, x, z, y) else",
            "`base64-recover` has goals")
+    reject("src/base64.rt", "size > limit", "size >= limit", "`base64-decode` has goals")
     reject("src/base64.rt", "out.push(z);", "out.push(y);", "`base64-append` has goals")
     reject("src/base64.rt", "digit(y), digit(z)", "digit(z), digit(y)",
            "`base64-decode_block` has goals")

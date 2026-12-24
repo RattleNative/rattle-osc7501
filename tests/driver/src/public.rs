@@ -17,6 +17,10 @@ fn reject(store: &mut Store, report: Report, error: Error) {
 pub fn check() {
     feature_detection();
     report_chunks();
+    assert_eq!(
+        decode(b"\x1b]7501;state=done:msg=====\x07", Direction::ToTerminal),
+        Err(Error::Message)
+    );
     let mut store = Store::default();
     let mut root = Report::new(State::Done);
     root.app = Some("test".to_string());

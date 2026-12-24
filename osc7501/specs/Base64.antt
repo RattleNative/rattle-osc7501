@@ -1,6 +1,6 @@
 -- Standard Base64 alphabet. 64 marks an invalid input character.
 from RattleGenerated.Prelude use
-    Bool, ◌++◌, not, ◌||◌, Option, Some, None, cond, eqb, leb, ltb, ℕ, ◌&&◌, ◌+◌, ◌-◌, ◌<◌, ◌≡◌, ◌*◌, ◌/◌, ◌%◌, List, [], ◌∷◌, ⊤, refl
+    Bool, length, false, ◌++◌, not, ◌||◌, Option, Some, None, cond, eqb, leb, ltb, ℕ, ◌&&◌, ◌+◌, ◌-◌, ◌<◌, ◌≡◌, ◌*◌, ◌/◌, ◌%◌, List, [], ◌∷◌, ⊤, refl
 
 abbrev pub symbol : ℕ → ℕ
 symbol n = cond (ltb n 26) (65 + n)
@@ -111,3 +111,47 @@ padded (a ∷ b ∷ c ∷ tail) =
 abbrev pub prefix : List ℕ → Option (List ℕ) → Option (List ℕ)
 prefix _ None = None
 prefix xs (Some ys) = Some (xs ++ ys)
+
+-- Remove trailing padding only. An interior '=' must reach the digit check.
+abbrev pub strip : List ℕ → List ℕ
+strip [] = []
+strip (a ∷ tail) =
+    let rest = strip tail in cond (eqb a 61 && eqb (length rest) 0) [] (a ∷ rest)
+
+pub strip_pad : (xs : List ℕ) → strip (xs ++ [ 61 ]) ≡ strip xs
+strip_pad [] = refl
+strip_pad (x ∷ xs) = rw (strip_pad xs)
+
+pub strip_symbol : (xs : List ℕ) (a : ℕ) → eqb a 61 ≡ false →
+    strip (xs ++ [ a ]) ≡ xs ++ [ a ]
+strip_symbol [] a h = grind
+strip_symbol (x ∷ xs) a h = rw (strip_symbol xs a h) (grind)
+
+pub strip_padded : (xs : List ℕ) → bytes xs → strip (padded xs) ≡ emit xs
+strip_padded [] _ = refl
+strip_padded (a ∷ []) h = grind h.0
+strip_padded (a ∷ b ∷ []) h = grind (h.0, h.1.0)
+strip_padded (a ∷ b ∷ c ∷ tail) h =
+    rw (strip_padded tail h.1.1.1) (grind (h.0, h.1.0, h.1.1.0))
+
+pub padded_roundtrip : (xs : List ℕ) → bytes xs → recover (strip (padded xs)) ≡ Some xs
+padded_roundtrip xs h = rw (strip_padded xs h, roundtrip xs h)
+
+pub sizes : (xs : List ℕ) →
+    let n = length (emit xs) in let total = length (padded xs) in
+    (size n total ≡ Some (length xs)) × (total % 4 ≡ 0)
+sizes [] = (refl, refl)
+sizes (a ∷ []) = (refl, refl)
+sizes (a ∷ b ∷ []) = (refl, refl)
+sizes (a ∷ b ∷ c ∷ tail) = grind (sizes tail)
+
+abbrev pub decode : List ℕ → ℕ → Option (List ℕ)
+decode input limit =
+    let xs = strip input in
+    elim (size (length xs) (length input)) [ None ↦ None | Some n ↦
+        cond (leb n limit) (recover xs) None ]
+
+pub bounded_roundtrip : (xs : List ℕ) (limit : ℕ) → bytes xs →
+    decode (padded xs) limit ≡ cond (leb (length xs) limit) (Some xs) None
+bounded_roundtrip xs limit h =
+    rw (strip_padded xs h, (sizes xs).0, roundtrip xs h)

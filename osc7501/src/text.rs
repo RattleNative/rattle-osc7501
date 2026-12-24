@@ -8,15 +8,7 @@ pub(crate) fn single_line(text: &str) -> bool {
 }
 
 pub(crate) fn decode(input: &[u8], limit: usize) -> Option<String> {
-    let mut len = input.len();
-    while len > 0 && input[len - 1] == b'=' {
-        len -= 1;
-    }
-    let size = crate::base64::decoded_size(len, input.len())?;
-    if size > limit {
-        return None;
-    }
-    let out = crate::base64::recover(&input[..len], size)?;
+    let out = crate::base64::decode(input, limit)?;
     let text = String::from_utf8(out).ok()?;
     if single_line(&text) { Some(text) } else { None }
 }
@@ -92,7 +84,12 @@ fn unpadded_groups() {
         let mut wire = b"prefix".to_vec();
         append(&mut wire, &input);
         assert_eq!(&wire[..6], b"prefix");
-        let mut symbols = &wire[6..];
+        let payload = &wire[6..];
+        assert_eq!(crate::base64::decode(payload, n), Some(input.clone()));
+        if n > 0 {
+            assert_eq!(crate::base64::decode(payload, n - 1), None);
+        }
+        let mut symbols = payload;
         while symbols.last() == Some(&b'=') {
             symbols = &symbols[..symbols.len() - 1];
         }
