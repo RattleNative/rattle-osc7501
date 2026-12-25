@@ -1,6 +1,6 @@
 # Verification and testing
 
-This describes the current checkout. The [v0.10.0 report](https://github.com/RattleNative/rattle-osc7501/blob/v0.10.0/docs/VERIFICATION.md) records the scope of the previous release.
+This describes the current checkout. The [v0.11.0 report](https://github.com/RattleNative/rattle-osc7501/blob/v0.11.0/docs/VERIFICATION.md) records the scope of the published pre-release.
 
 ## What Rattle checks
 
@@ -29,6 +29,7 @@ Run `./check.sh` with the compiler and Bazel described in the [native workflow](
 - **Reports.** The [round-trip proof](../osc7501/proofs/Roundtrip.antt) starts with `Printable`. This requires the existing `admissible` path, app, state, progress and byte limits, UTF-8 for strings and single-line title and message values. `walk_pieces` relates the byte loop to colon splitting. `collect_report` recovers all seven slots, including padded Base64. `report` reconstructs the typed value. `encode_decode` combines the [writer](../osc7501/src/encode.rt) and [decoder](../osc7501/src/decode.rt) specifications and proves that both succeed. The inverse claim that arbitrary accepted input re-encodes byte for byte would be false because decoding accepts noncanonical forms.
 - **Permissive input.** The [decoder specification](../osc7501/specs/Lib.antt) checks the body budget before framing controls and direction. Each field splits at its first equals sign. Length and ID checks precede value filtering. Unknown keys leave the report unchanged after field checks. The last syntactically accepted occurrence wins. The decoder checks title and message before acting on a clear or rejecting an unknown state. Capability lists retain known tokens in order, including duplicates. These contracts capture implementation policy. The pinned conformance vectors independently check examples against the protocol.
 - **Scanner.** `framing::step` handles prefix overlap, cancellation, opaque strings and terminators. `buffer` specifies changes to retained and passthrough bytes. `finish` releases partial prefixes at EOF. Raw events describe individual passthrough bytes or complete bodies with wire lengths and terminators. The [public scanner](../osc7501/src/scan.rt) assembles runs and calls `decode_body`. The `feed` contract preserves the direction and gives the final state and normalized output. `decoded_trace` and `through_eof` in [Events.antt](../osc7501/proofs/Events.antt) relate those outputs to the raw model. Only the grouping of adjacent passthrough bytes can vary.
+- **Store lookup and capacity.** The public `get` contract distinguishes the root (`None`) from an empty ID and requires an exact match. `effective_app` rejects invalid paths and resolves the closest app on the path or its ancestors. The [capacity theorem](../osc7501/proofs/StoreBounds.antt) starts from any requested capacity. Across every finite sequence of message attempts, lifetime events and changes to `drop_idle`, the capacity remains at its initial value clamped to 64–256 and the record count stays within it.
 - **Store and pipeline.** [Store](../osc7501/src/store.rt) contracts cover initial capacity, record order, exact errors, atomic updates and lifetime events. The [pipeline theorem](../osc7501/proofs/Events.antt) covers any finite partition of the same input, including empty chunks. The modeled consumer applies each decoded success in order, ignores passthrough and continues on errors. It introduces no external lifetime events between chunks. Host scheduling, other error policies and terminal I/O remain outside the theorem.
 
 ## Proof boundary
@@ -37,7 +38,7 @@ The [crate root](../osc7501/src/lib.rt) sets `#![total]`. This makes termination
 
 Totality does not guarantee successful allocation, sufficient stack or functional correctness. The store contracts describe returned results. Rattle is a [research preview](https://github.com/anthropics/rattle#security-considerations). The JavaScript adapter and host application fall outside the native proof.
 
-After a successful build, run `python3 tests/proofs.py`. The suite makes 42 separate changes in temporary packages and requires a specific rejection for each. These include a panic and an infinite loop in Rust-dialect code, incorrect field keys, a corrupted round-trip conclusion, wrong decoder errors, broken framing, incorrect Base64 output, a missed cancellation, a reversed idle policy and a dropped chunk. An unrelated compiler or build error fails the test.
+After a successful build, run `python3 tests/proofs.py`. The suite makes 45 separate changes in temporary packages and requires a specific rejection for each. These include a panic and an infinite loop in Rust-dialect code, incorrect field keys, a corrupted round-trip conclusion, wrong decoder errors, broken framing, incorrect Base64 output, a missed cancellation, a reversed idle policy, a dropped chunk, inverted key and path checks and a policy change that overwrites capacity. An unrelated compiler or build error fails the test.
 
 ## How far the native proof reaches
 
@@ -57,7 +58,7 @@ This evidence concerns one native build. It does not establish that every API ha
 - The native suite runs unit tests and the public API tests in [tests/driver](../tests/driver/src/public.rs). The driver splits UTF-8 reports at every byte boundary for both terminators and all three Base64 tail lengths. It checks 4,080 combinations of state, kind, progress and terminator and all 16 presence masks for ID, app, title and message. Invalid typed updates must leave the store unchanged.
 - [Conformance](../tests/conformance.py) exercises all 145 parser, 21 scanner, and 19 store cases from the [pinned fixtures](../tests/fixtures/README.md). The suite also checks text boundaries, malformed UTF-8, control characters, and 3,600 store operations against a separate Python model.
 - [Stream mutations](../tests/driver/src/fuzz.rs) compare whole-buffer, byte-at-a-time, and pseudorandom chunks in both directions. They normalize adjacent passthrough runs, check EOF, and exercise both terminators. An expanded reply can exceed the frame limit when defaults become explicit.
-- [Wasm tests](../tests/wasm.mjs) run the same 185 vectors against the compiled module along with input validation, instance isolation, byte preservation across internal windows, and memory growth. The optional direct Rattle field build has [separate grammar checks](../tests/fields.mjs).
+- [Wasm tests](../tests/wasm.mjs) run the same 185 vectors against the compiled module along with input validation, instance isolation, byte preservation across internal windows, and memory growth. Direct calls to the compiled exports check the 65,536-byte request limit, recovery after malformed requests and session reinitialization. The optional direct Rattle field build has [separate grammar checks](../tests/fields.mjs).
 
 The default run uses 10,000 deterministic seeds. Run a longer campaign, isolate a seed, or replay raw bytes after building the driver.
 
@@ -67,11 +68,18 @@ bazel-bin/tests/driver/driver fuzz 1234 1 < /dev/null
 bazel-bin/tests/driver/driver replay < sample.bin
 ```
 
+## Cross-backend comparison
+
+After `./check.sh`, install the `wasm32-unknown-unknown` Rust target and run `wasm/build.sh` followed by [tests/differential.sh](../tests/differential.sh) with Node.js 24. Rebuild both binaries from the same checkout before comparing them.
+
+The [comparison](../tests/differential.mjs) runs 690 streams in both directions. It combines 166 fixture streams, 12 boundary cases and 512 generated streams. Native Rattle receives one byte at a time, rustc receives seven and the JavaScript adapter receives the whole stream. After merging adjacent passthrough bytes, the test compares decoded events, error variants, re-encoded bytes, EOF output, record order and inherited apps. All three builds share protocol source, so the pinned fixtures and separate Python model remain important for catching shared errors.
+
 ## Coverage gates
 
 | Build | Required lines | Required functions | Additional threshold |
 |---|---:|---:|---|
 | Shared implementation, rustc and LLVM | 99% | 100% | 97% regions |
+| Rust bridge on the host, LLVM | 99% | 100% | 97% regions |
 | JavaScript protocol adapter, Node.js | 99% | 100% | 95% branches |
 
 [tests/coverage.sh](../tests/coverage.sh) uses Rust 2024 with matching LLVM tools. [The compatibility step](../tests/compat.sh) blanks the Rattle annotations in a temporary copy and preserves source line numbers. The measured executable imports the production library. The script runs unit tests separately and excludes their code, the driver, and toolchain sources from the report. Inspect `build/coverage/report.txt` and `build/coverage/lines.txt`.
@@ -81,9 +89,10 @@ rustup component add llvm-tools-preview
 host=$(rustc -vV | awk '/^host:/ {print $2}')
 export PATH="$(rustc --print sysroot)/lib/rustlib/$host/bin:$PATH"
 tests/coverage.sh
+tests/bridge-coverage.sh
 ```
 
-[wasm/check.sh](../wasm/check.sh) measures the JavaScript adapter with Node.js. Neither coverage number measures native Rattle machine code, formal proofs, or the Rust-to-Wasm bridge. The Wasm integration tests execute the bridge.
+[wasm/check.sh](../wasm/check.sh) measures the JavaScript adapter with Node.js. [tests/bridge-coverage.sh](../tests/bridge-coverage.sh) instruments [adapter.rs](../wasm/adapter.rs) in a host test build and writes a separate report to `build/bridge-coverage/report.txt`. The integration tests exercise the compiled Wasm exports. Coverage percentages apply only to the instrumented source builds and JavaScript.
 
 ## Native benchmarks for v0.9.0
 
