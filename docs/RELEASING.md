@@ -36,10 +36,28 @@ packaged status example against `@rattle_osc7501//osc7501`. Only the Rattle
 toolchain uses a local override. Bazel can fetch other dependencies from the
 Bazel Central Registry. Set `BAZEL_JOBS` to limit parallelism.
 
+## Check native evidence
+
+The Native Rattle workflow runs on pull requests, main and version tags. Wait
+for both the verification and consumer jobs on the tag. Download the artifact
+named `native-<commit>` from that run. From the tagged checkout, check the
+inner ZIP and retain it as a release asset.
+
+```bash
+python3 tests/native_evidence.py --verify native-evidence.zip
+```
+
+The manifest records the source and Rattle commits, compiler and Bazel digests,
+and the SHA-256 of each artifact. Verification reads the ZIP without executing
+the downloaded status example. It checks consistency with HEAD and the stored
+hashes. Check the release checksum separately. To rerun the proof, use the
+toolchain pinned in the native workflow, run `./check.sh` and then run
+`python3 tests/native_evidence.py --export build/native-evidence.zip`.
+
 ## Prepare GitHub Release assets
 
 Use the inner `.tar.gz` file from the workflow artifact or the local build.
-Keep the Wasm ZIP and include both files in one `SHA256SUMS` manifest.
+Keep the Wasm ZIP and include all three archives in one `SHA256SUMS` manifest.
 Build the Wasm ZIP for the same commit. Include the full protocol artifact
 from the WebAssembly job, the compact direct SDK module, both JavaScript
 adapters, the fixtures and test scripts, and dependency licenses. Run both
@@ -50,14 +68,14 @@ node tests/wasm.mjs
 node tests/fields.mjs tests/fixtures/parse.json
 ```
 
-From the directory containing both release archives, run the following commands.
+From the directory containing all three release archives, run the following commands.
 
 ```bash
-sha256sum rattle-osc7501-v0.10.0-wasm.zip rattle_osc7501-0.10.0.tar.gz > SHA256SUMS
+sha256sum native-evidence.zip rattle-osc7501-v0.10.0-wasm.zip rattle_osc7501-0.10.0.tar.gz > SHA256SUMS
 sha256sum -c SHA256SUMS
 ```
 
-Attach both archives and the manifest to the matching GitHub pre-release.
+Attach all three archives and the manifest to the matching GitHub pre-release.
 Download the public assets and check the manifest again. Keep the published
 tarball unchanged. Compression tools can produce different bytes for the same
 source tree.

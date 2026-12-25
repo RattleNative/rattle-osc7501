@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
 
 permissions:
@@ -53,7 +54,10 @@ jobs:
       - name: Check native proof and executable evidence
         if: matrix.suite == 'verify'
         working-directory: protocol
-        run: python3 tests/native_evidence.py >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          python3 tests/test_evidence.py
+          python3 tests/native_evidence.py --export build/native-evidence.zip >> "$GITHUB_STEP_SUMMARY"
+          python3 tests/native_evidence.py --verify build/native-evidence.zip
       - name: Check that incorrect proofs and implementations are rejected
         if: matrix.suite == 'verify'
         working-directory: protocol
@@ -62,9 +66,17 @@ jobs:
         if: matrix.suite == 'verify'
         working-directory: protocol
         run: bench/run.sh 1000
+      - uses: actions/upload-artifact@v6
+        if: matrix.suite == 'verify'
+        with:
+          name: native-${{ github.sha }}
+          path: protocol/build/native-evidence.zip
+          if-no-files-found: error
       - name: Run the status example from the source archive via Bzlmod
         if: matrix.suite == 'consumer'
         working-directory: protocol
         run: |
-          tools/package-source.sh HEAD
-          python3 tests/consumer.py build/source/HEAD/*.tar.gz
+          tools/package-source.sh "$REVISION"
+          python3 tests/consumer.py "build/source/$REVISION/"*.tar.gz
+        env:
+          REVISION: ${{ github.ref_type == 'tag' && github.ref_name || 'HEAD' }}
