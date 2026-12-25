@@ -35,6 +35,7 @@ if __name__ == "__main__":
            "`text-single_line` has goals")
     reject("src/text.rs", "    !text", "    if text.len() == 11 { panic!() }\n    !text",
            "`text-single_line` has goals")
+    reject("src/wire.rt", "saturating_sub(2)", "saturating_sub(3)", "`wire-unframe` has goals")
     reject("src/wire.rt", "b\":title=\"", "b\":msg=\"", "`wire-title` has goals")
     reject("specs/Wire.antt", "eqb b 105", "eqb b 106", "collect_id (Some xs)")
     reject("specs/Lib.antt", "read_progress s w.3", "read_progress s w.4",

@@ -49,21 +49,29 @@ fn field(out: &mut Vec<u8>, key: &[u8], value: &str) {
 
 /// Return one complete frame. No bytes are written to a terminal.
 pub fn encode(message: &Message, end: Terminator) -> Result<Vec<u8>, Error> {
-    let mut out = PREFIX.to_vec();
-    match message {
+    let out = match message {
         Message::Report(r) => {
             validate(r)?;
-            crate::wire::report(&mut out, r);
+            crate::wire::frame(r, end)
         }
         Message::Clear(id) => {
             validate_id(id.as_deref())?;
+            let mut out = PREFIX.to_vec();
             out.extend_from_slice(b"state=clear");
             if let Some(s) = id {
                 field(&mut out, b":id=", s);
             }
+            out.extend_from_slice(end.bytes());
+            out
         }
-        Message::Query => out.push(b'?'),
+        Message::Query => {
+            let mut out = PREFIX.to_vec();
+            out.push(b'?');
+            out.extend_from_slice(end.bytes());
+            out
+        }
         Message::Reply(caps) => {
+            let mut out = PREFIX.to_vec();
             out.extend_from_slice(b"?:states=");
             for (i, s) in caps.states.iter().enumerate() {
                 if i != 0 {
@@ -84,9 +92,10 @@ pub fn encode(message: &Message, end: Terminator) -> Result<Vec<u8>, Error> {
                     return Err(Error::Limit);
                 }
             }
+            out.extend_from_slice(end.bytes());
+            out
         }
-    }
-    out.extend_from_slice(end.bytes());
+    };
     if out.len() > MAX_SEQUENCE {
         return Err(Error::Limit);
     }

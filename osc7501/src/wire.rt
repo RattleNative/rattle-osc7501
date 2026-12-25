@@ -2,7 +2,7 @@
 use crate::{Report, text};
 
 #[total]
-pub(crate) fn report(out: &mut Vec<u8>, r: &Report)
+fn report(out: &mut Vec<u8>, r: &Report)
     ensures { out.new ≡ specs.serialize out.old (specs.fields r.now) }
 {
     out.extend_from_slice(b"state=");
@@ -91,4 +91,29 @@ pub(crate) fn trim(input: &[u8]) -> &[u8]
         right = rest;
     }
     right
+}
+
+/// Encode a validated report with its complete OSC framing.
+#[total]
+pub(crate) fn frame(r: &Report, end: crate::Terminator) -> Vec<u8>
+    ensures { result ≡ specs.framed (specs.serialize [] (specs.fields r.now)) end }
+{
+    let mut out = crate::PREFIX.to_vec();
+    report(&mut out, r);
+    out.extend_from_slice(end.bytes());
+    out
+}
+
+#[total]
+pub(crate) fn unframe(input: &[u8]) -> Option<(&[u8], crate::Terminator)>
+    ensures { elim result [ None ↦ None | Some p ↦ Some (p.0.now, p.1) ] ≡ specs.unframe input.now }
+{
+    use crate::Terminator;
+    let (prefix, xs) = input.split_at(input.len().min(7));
+    if prefix != crate::PREFIX { return None; }
+    let (body, end) = xs.split_at(xs.len().saturating_sub(1));
+    if end == Terminator::Bel.bytes() { return Some((body, Terminator::Bel)); }
+    let (body, end) = xs.split_at(xs.len().saturating_sub(2));
+    if end == Terminator::St.bytes() { return Some((body, Terminator::St)); }
+    None
 }

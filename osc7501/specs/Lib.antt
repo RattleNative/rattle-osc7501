@@ -1,6 +1,7 @@
 from std.Path use ap, ◌∙◌
 from std.List use append_assoc, append-nil
-from Rattle.osc7501.types use model-Report as Report, model-Kind as Kind, model-State as State, Idle, Working, Done, Blocked, Error, Permission, Question, Auth
+from native.List use length-append
+from Rattle.osc7501.types use model-Report as Report, model-Kind as Kind, model-State as State, model-Terminator as Terminator, Bel, St, Idle, Working, Done, Blocked, Error, Permission, Question, Auth
 from RattleGenerated.Prelude use
     Bool, List, ⊤, refl, [], cond, eqb, false, true, leb, length, ltb, ℕ, ◌&&◌, ◌+◌, ◌||◌, ◌∷◌, ◌*◌, ◌-◌, ◌/◌, ◌%◌, ◌≤◌, ◌≡◌, Option, Some, None, take, drop, ◌++◌
 pub mod Wire
@@ -277,3 +278,60 @@ body_roundtrip r h =
     rw (wire.prepend (tokens.state r.state) (wire.extras (slots r)) (state_clean r.state),
         wire.split_extras (slots r) (separated_fields r h), append-nil, wire.collect_pairs (slots r))
         (report_roundtrip r h)
+
+-- The delimiter at the end of a complete frame is independent of its body.
+abbrev pub framed : List ℕ → Terminator → List ℕ
+framed xs end = stream.header ++ (xs ++ tokens.ending end)
+
+abbrev pub unend : List ℕ → Option (List ℕ × Terminator)
+unend xs =
+    let n = length xs in
+    cond (tokens.same (drop (n - 1) xs) [ 7 ]) (Some (take (n - 1) xs, Bel))
+    (cond (tokens.same (drop (n - 2) xs) [ 27, 92 ]) (Some (take (n - 2) xs, St)) None)
+
+abbrev pub unframe : List ℕ → Option (List ℕ × Terminator)
+unframe xs = cond (tokens.same (take 7 xs) stream.header) (unend (drop 7 xs)) None
+
+pub cut_suffix : (xs ys : List ℕ) →
+    drop (length (xs ++ ys) - length ys) (xs ++ ys) ≡ ys
+cut_suffix xs ys = rw (length-append xs ys, cancel_length (length xs) (length ys), drop_front xs ys)
+    where
+    cancel_length : (a b : ℕ) → a + b - b ≡ a
+    cancel_length a b = omega
+    drop_front : (aa bs : List ℕ) → drop (length aa) (aa ++ bs) ≡ bs
+    drop_front [] bs = refl
+    drop_front (a ∷ aa) bs = drop_front aa bs
+
+pub cut_prefix : (xs ys : List ℕ) →
+    take (length (xs ++ ys) - length ys) (xs ++ ys) ≡ xs
+cut_prefix xs ys = rw (length-append xs ys, cancel_length (length xs) (length ys), take_front xs ys)
+    where
+    cancel_length : (a b : ℕ) → a + b - b ≡ a
+    cancel_length a b = omega
+    take_front : (aa bs : List ℕ) → take (length aa) (aa ++ bs) ≡ aa
+    take_front [] bs = refl
+    take_front (a ∷ aa) bs = rw (take_front aa bs)
+
+pub cut_last : (xs : List ℕ) (b : ℕ) → drop (length (xs ++ [ b ]) - 1) (xs ++ [ b ]) ≡ [ b ]
+cut_last xs b = cut_suffix xs [ b ]
+
+pub last_st : (xs : List ℕ) → drop (length (xs ++ [ 27, 92 ]) - 1) (xs ++ [ 27, 92 ]) ≡ [ 92 ]
+last_st xs = rw (← append_assoc xs [ 27 ] [ 92 ]) (cut_last (xs ++ [ 27 ]) 92)
+
+pub unend_correct : (xs : List ℕ) (end : Terminator) →
+    unend (xs ++ tokens.ending end) ≡ Some (xs, end)
+unend_correct xs Bel = rw (cut_suffix xs [ 7 ], cut_prefix xs [ 7 ])
+unend_correct xs St = rw (last_st xs, cut_suffix xs [ 27, 92 ], cut_prefix xs [ 27, 92 ])
+
+pub unframe_correct : (xs : List ℕ) (end : Terminator) →
+    unframe (framed xs end) ≡ Some (xs, end)
+unframe_correct xs end = unend_correct xs end
+
+abbrev pub parse_frame : List ℕ → Option (Report × Terminator)
+parse_frame xs = elim (unframe xs) [ None ↦ None | Some p ↦
+    optional (λ r. (r, p.1)) (parse_canonical p.0) ]
+
+pub frame_roundtrip : (r : Report) (end : Terminator) → admissible r →
+    parse_frame (framed (serialize [] (fields r)) end) ≡ Some (r, end)
+frame_roundtrip r end h =
+    rw (unframe_correct (serialize [] (fields r)) end, body_roundtrip r h)

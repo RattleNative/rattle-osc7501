@@ -9,7 +9,6 @@ pub enum Direction {
     ToProgram,
 }
 
-
 fn field(pair: &[u8], is_report: bool) -> Result<Option<(&[u8], &[u8])>, Error> {
     let Some(eq) = pair.iter().position(|b| *b == b'=') else {
         return Ok(None);
@@ -151,11 +150,6 @@ pub fn decode_body(body: &[u8], end: Terminator, direction: Direction) -> Result
 
 /// Decode exactly one framed sequence. Use a scanner for mixed output.
 pub fn decode(frame: &[u8], direction: Direction) -> Result<(Message, Terminator), Error> {
-    let rest = frame.strip_prefix(PREFIX).ok_or(Error::Framing)?;
-    for end in [Terminator::St, Terminator::Bel] {
-        if let Some(body) = rest.strip_suffix(end.bytes()) {
-            return Ok((decode_body(body, end, direction)?, end));
-        }
-    }
-    Err(Error::Framing)
+    let (body, end) = crate::wire::unframe(frame).ok_or(Error::Framing)?;
+    Ok((decode_body(body, end, direction)?, end))
 }
