@@ -553,11 +553,14 @@ abbrev pub reply_body : Caps → wire.Bytes
 reply_body c = [ 63, 58, 115, 116, 97, 116, 101, 115, 61 ] ++
     (words tokens.state false c.states ++ ([ 58, 107, 105, 110, 100, 115, 61 ] ++ words tokens.kind false c.kinds))
 
-abbrev pub encode_reply : Caps → Terminator → Result wire.Bytes model-Error
-encode_reply c end =
-    let out = ((((stream.header ++ [ 63, 58, 115, 116, 97, 116, 101, 115, 61 ]) ++
+abbrev pub reply_output : Caps → Terminator → wire.Bytes
+reply_output c end =
+    ((((stream.header ++ [ 63, 58, 115, 116, 97, 116, 101, 115, 61 ]) ++
         words tokens.state false c.states) ++ [ 58, 107, 105, 110, 100, 115, 61 ]) ++
-        words tokens.kind false c.kinds) ++ tokens.ending end in
+        words tokens.kind false c.kinds) ++ tokens.ending end
+
+abbrev pub encode_reply : Caps → Terminator → Result wire.Bytes model-Error
+encode_reply c end = let out = reply_output c end in
     cond (ltb 4096 (length out)) (Err Limit) (Ok out)
 
 abbrev pub encoding : Msg → Terminator → Result wire.Bytes model-Error → Type 0

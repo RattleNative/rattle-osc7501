@@ -1,4 +1,4 @@
-from Rattle.osc7501.types use Query, Clear, Reply, ToProgram, model-Capabilities as Caps
+from Rattle.osc7501.types use Limit, model-Message as Msg, Query, Clear, Reply, ToProgram, model-Capabilities as Caps
 from RattleGenerated.Prelude use not, ◌||◌
 from Prim.Native.Nat use zero, suc
 from std.Path use sym, subst
@@ -505,3 +505,101 @@ kind_values [] _ = refl
 kind_values (x ∷ xs) true = kind_bytes x (s.words tok.kind true xs) (kind_values xs true)
 kind_values (x ∷ xs) false = kind_bytes x (s.words tok.kind true xs) (kind_values xs true)
 
+
+abbrev read_pairs : Bytes → Bytes → Caps → Result Msg model-Error
+read_pairs xs pre c = s.cap_pairs xs (pre ++ xs) (length pre) c
+
+cap_byte : (b : ℕ) (xs pre : Bytes) (c : Caps) → eqb b 58 ≡ false →
+    read_pairs (b ∷ xs) pre c ≡ read_pairs xs (pre ++ [ b ]) c
+cap_byte b xs pre c h = rw (h, length-append pre [ b ], append_assoc pre [ b ] xs)
+
+cap_next : (xs pre tail : Bytes) (c : Caps) → Value xs →
+    read_pairs (xs ++ (58 ∷ tail)) pre c ≡
+    elim (s.cap_apply c (pre ++ xs)) [ Err e ↦ Err e | Ok next ↦ read_pairs tail [] next ]
+cap_next [] pre tail c _ = rw (take_front pre (58 ∷ tail), drop_front pre (58 ∷ tail), append-nil)
+cap_next (b ∷ xs) pre tail c h =
+    cap_byte b (xs ++ (58 ∷ tail)) pre c (grind) ∙
+    cap_next xs (pre ++ [ b ]) tail c (grind) ∙ rw (append_assoc)
+
+cap_last : (xs pre : Bytes) (c : Caps) → Value xs →
+    read_pairs xs pre c ≡
+    elim (s.cap_apply c (pre ++ xs)) [ Err e ↦ Err e | Ok next ↦ Ok (Reply next) ]
+cap_last [] pre c _ = refl
+cap_last (b ∷ xs) pre c h =
+    cap_byte b xs pre c (grind) ∙ cap_last xs (pre ++ [ b ]) c (grind) ∙ rw (append_assoc)
+
+
+abbrev states_key : Bytes
+states_key = [ 115, 116, 97, 116, 101, 115, 61 ]
+
+abbrev kinds_key : Bytes
+kinds_key = [ 107, 105, 110, 100, 115, 61 ]
+
+states_field : (xs : Bytes) (c : Caps) → Value xs →
+    s.cap_apply c (states_key ++ xs) ≡ Ok (s.cap_list c true xs)
+states_field xs c h = grind (trim xs h, h)
+
+kinds_field : (xs : Bytes) (c : Caps) → Value xs →
+    s.cap_apply c (kinds_key ++ xs) ≡ Ok (s.cap_list c false xs)
+kinds_field xs c h = grind (trim xs h, h)
+
+state_caps : (xs : List State) (c : Caps) →
+    s.cap_list c true (s.words tok.state false xs) ≡ record c { states = xs }
+state_caps xs c = state_list xs (record c { states = [] })
+
+kind_caps : (xs : List Kind) (c : Caps) →
+    s.cap_list c false (s.words tok.kind false xs) ≡ record c { kinds = xs }
+kind_caps xs c = kind_list xs (record c { kinds = [] })
+
+reply_fields : (c : Caps) → s.reply (s.reply_body c) ≡ Ok (Reply c)
+reply_fields c =
+    let xs = s.words tok.state false c.states in
+    let ys = s.words tok.kind false c.kinds in
+    let hs = state_values c.states false in
+    let hk = kind_values c.kinds false in
+    let mid : Caps = record s.defaults { states = c.states } in
+    cap_next xs states_key (kinds_key ++ ys) s.defaults hs ∙
+    rw (states_field xs s.defaults hs, state_caps c.states s.defaults,
+        cap_last ys kinds_key mid hk, kinds_field ys mid hk, kind_caps c.kinds mid)
+
+reply_dispatch : (c : Caps) → s.dispatch (s.reply_body c) ToProgram ≡ Ok (Reply c)
+reply_dispatch c = reply_fields c
+
+reply_intact : (c : Caps) → s.intact (s.reply_body c) ≡ true
+reply_intact c = join (s.words tok.state false c.states)
+    (58 ∷ (kinds_key ++ s.words tok.kind false c.kinds))
+    (intact (s.words tok.state false c.states) (state_values c.states false))
+    (intact (s.words tok.kind false c.kinds) (kind_values c.kinds false))
+
+abbrev reply_frame : Caps → Terminator → Bytes
+reply_frame c end = s.framed (s.reply_body c) end
+
+reply_writer : (c : Caps) (end : Terminator) →
+    s.encode_reply c end ≡ cond (ltb 4096 (length (reply_frame c end)))
+        (Err Limit) (Ok (reply_frame c end))
+reply_writer c end =
+    ap (λ out. cond (ltb 4096 (length out)) (Err Limit) (Ok out))
+        (layout c end)
+    where
+    layout : (a : Caps) (t : Terminator) → s.reply_output a t ≡ reply_frame a t
+    layout a t = rw (append_assoc, append_assoc, append_assoc, append_assoc, append_assoc, append_assoc)
+
+reply_size : (c : Caps) (end : Terminator) →
+    length (reply_frame c end) ≡ length (s.reply_body c) + 7 + length (tok.ending end)
+reply_size c end = rw (length-append (s.reply_body c) (tok.ending end)) (omega)
+
+pub reply_roundtrip : (c : Caps) (end : Terminator) → length (reply_frame c end) ≤ 4096 →
+    elim (s.encode_reply c end) [ Err e ↦ Err e | Ok frame ↦ s.decode frame ToProgram ]
+        ≡ Ok (Reply c, end)
+reply_roundtrip c end h =
+    rw (reply_writer c end, fits c end h, s.unframe_correct (s.reply_body c) end,
+        ← reply_size c end, fits c end h, reply_intact c, reply_dispatch c)
+    where
+    fits : (caps : Caps) (term : Terminator) → length (reply_frame caps term) ≤ 4096 →
+        ltb 4096 (length (reply_frame caps term)) ≡ false
+    fits caps term h = grind
+
+
+pub reply_overflow : (c : Caps) (end : Terminator) → ltb 4096 (length (reply_frame c end)) ≡ true →
+    s.encode_reply c end ≡ Err Limit
+reply_overflow c end h = rw (reply_writer c end, h)
