@@ -83,6 +83,23 @@ After `./check.sh`, install the `wasm32-unknown-unknown` Rust target and run `wa
 
 The [comparison](../tests/differential.mjs) runs 690 streams in both directions. It combines 166 fixture streams, 12 boundary cases and 512 generated streams. Native Rattle receives one byte at a time, rustc receives seven and the JavaScript adapter receives the whole stream. After merging adjacent passthrough bytes, the test compares decoded events, error variants, re-encoded bytes, EOF output, record order and inherited apps. All three builds share protocol source, so the pinned fixtures and separate Python model remain important for catching shared errors.
 
+## Compatibility baselines
+
+These checks use v0.12.0 (commit `96e339d530b2c97121173906d82438321ec2924b`) as the reference.
+
+| Command | What fails the check |
+|---|---|
+| `tests/api/check.sh` | Changes to the [native declaration snapshot](../tests/api/v0.12.0.txt). The coverage job uses Cargo with the test tool’s lockfile. The candidate listing is written to `build/api.txt`. |
+| `wasm/check.sh` | Changed [JavaScript exports, methods, results or errors](../tests/api/javascript.mjs) and incorrect golden frames on the compiled full Wasm module. |
+| `./check.sh --wasm` | Native failures or a changed set of methods on the optional direct field helper. This requires the sibling Rattle Wasm SDK. |
+| `tests/differential.sh` | After the native and full Wasm builds, compare all three implementations and check their output against the [fixed frames](../tests/api/wire.mjs). |
+
+The [snapshot tool](../tests/api/src/main.rs) parses the same Rust-compatible source used by the coverage build. It records explicit public declarations, re-exports, derives, methods, constants and trait implementations, excluding function bodies and private named fields. This is a conservative source comparison. Module moves, parameter renames and additions can require review even when existing calls still compile. It cannot prove semantic equivalence, resolve every re-export or establish binary compatibility.
+
+The wire suite specifies 12 messages with both BEL and ST, covering all four message variants. Expected bodies are literal bytes verified against the published v0.12.0 Wasm package. Some inputs contain reordered, duplicate or unknown fields or decimal padding. The native and rustc scanners must re-encode each input to the expected frame. Wasm also encodes the typed value directly and decodes both input and canonical frames. These fixed expectations can catch regressions shared by all three builds.
+
+When changing the API, inspect the generated diff and record the compatibility impact under the [release policy](STABILITY.md). Keep the existing baseline for ordinary changes. For an intentional baseline transition, generate declarations from the reviewed release tag, retain the old consumer tests and document changed expectations separately from the implementation.
+
 ## Previous release consumers
 
 In a Git checkout containing both [v0.11.0](https://github.com/RattleNative/rattle-osc7501/commit/2a4da93afdfa53e3a0a642d3909666676b8ef88f) and [v0.12.0](https://github.com/RattleNative/rattle-osc7501/commit/96e339d530b2c97121173906d82438321ec2924b), run `wasm/build.sh` and then [tests/previous.sh](../tests/previous.sh). The script extracts each commit’s driver, conformance tests, fixtures and JavaScript tests into a temporary directory. It builds the old native consumer with the current Bazel target and runs the old JavaScript tests with the current adapter and binary. A source archive alone lacks the Git history for this check. These tests cover the API calls and expectations exercised by those consumers. They make no binary compatibility guarantee across versions.
