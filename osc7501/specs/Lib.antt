@@ -523,11 +523,14 @@ validation r =
     (cond (not (writable r.title 192)) (Some Title)
     (cond (not (writable r.msg 2048)) (Some BadMessage) None)))))
 
+abbrev pub bounded_frame : wire.Bytes → Result wire.Bytes model-Error
+bounded_frame out = cond (ltb 4096 (length out)) (Err Limit) (Ok out)
+
 abbrev pub encode_report : Report → Terminator → Result wire.Bytes model-Error
 encode_report r end =
     let out = framed (serialize [] (fields r)) end in
     elim (validation r) [ Some e ↦ Err e | None ↦
-        cond (ltb 4096 (length out)) (Err Limit) (Ok out) ]
+        bounded_frame out ]
 
 abbrev pub clear_body : Field → wire.Bytes
 clear_body id = [ 115, 116, 97, 116, 101, 61, 99, 108, 101, 97, 114 ] ++ wire.suffix wire.id_key id
@@ -543,7 +546,7 @@ abbrev pub encode_clear : Field → Terminator → Result wire.Bytes model-Error
 encode_clear id end =
     let out = framed (clear_body id) end in
     cond (bad_id id) (Err Id)
-        (cond (ltb 4096 (length out)) (Err Limit) (Ok out))
+        (bounded_frame out)
 
 abbrev pub words : {A : Type 0} → (A → wire.Bytes) → Bool → List A → wire.Bytes
 words name comma [] = []
@@ -562,7 +565,7 @@ reply_output c end =
 
 abbrev pub encode_reply : Caps → Terminator → Result wire.Bytes model-Error
 encode_reply c end = let out = reply_output c end in
-    cond (ltb 4096 (length out)) (Err Limit) (Ok out)
+    bounded_frame out
 
 abbrev pub encoding : Msg → Terminator → Result wire.Bytes model-Error → Type 0
 encoding (MakeReport r) end result = result ≡ encode_report r end
