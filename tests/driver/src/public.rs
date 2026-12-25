@@ -119,6 +119,12 @@ pub fn check() {
 
 fn feature_detection() {
     for end in [Terminator::St, Terminator::Bel] {
+        for id in [None, Some("task/abc".to_string()), Some("a/b/c/d/e/f/g/h".to_string())] {
+            let clear = Message::Clear(id);
+            let frame = encode(&clear, end).unwrap();
+            assert_eq!(decode(&frame, Direction::ToTerminal), Ok((clear, end)));
+            assert_eq!(decode(&frame, Direction::ToProgram), Err(Error::Framing));
+        }
         let mut query = encode(&Message::Query, end).unwrap();
         assert_eq!(decode(&query, Direction::ToTerminal), Ok((Message::Query, end)));
         assert_eq!(decode(&query, Direction::ToProgram),

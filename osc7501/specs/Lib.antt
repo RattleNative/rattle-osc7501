@@ -528,8 +528,24 @@ encode_report r end =
     elim (validation r) [ Some e ↦ Err e | None ↦
         cond (ltb 4096 (length out)) (Err Limit) (Ok out) ]
 
+abbrev pub clear_body : Field → wire.Bytes
+clear_body id = [ 115, 116, 97, 116, 101, 61, 99, 108, 101, 97, 114 ] ++ wire.suffix wire.id_key id
+
+abbrev pub id_error : model-Error
+id_error = Id
+
+abbrev pub bad_id : Field → Bool
+bad_id None = false
+bad_id (Some xs) = not (valid xs)
+
+abbrev pub encode_clear : Field → Terminator → Result wire.Bytes model-Error
+encode_clear id end =
+    let out = framed (clear_body id) end in
+    cond (bad_id id) (Err Id)
+        (cond (ltb 4096 (length out)) (Err Limit) (Ok out))
+
 abbrev pub encoding : Msg → Terminator → Result wire.Bytes model-Error → Type 0
 encoding (MakeReport r) end result = result ≡ encode_report r end
-encoding (Clear _) _ _ = ⊤
+encoding (Clear id) end result = result ≡ encode_clear id end
 encoding Query end result = result ≡ Ok (framed [ 63 ] end)
 encoding (Reply _) _ _ = ⊤

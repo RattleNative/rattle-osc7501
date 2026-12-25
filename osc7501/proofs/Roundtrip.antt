@@ -391,3 +391,42 @@ pub default_reply : (end : Terminator) →
     s.decode (s.framed [ 63 ] end) ToProgram ≡ Ok (Reply s.defaults, end)
 default_reply Bel = refl
 default_reply St = refl
+
+abbrev ValidId : s.Field → Type 0
+ValidId v = s.present (λ xs. s.valid xs ≡ true) v
+
+abbrev clear_raw : s.Field → Raw
+clear_raw v = ([ 99, 108, 101, 97, 114 ], bytes v, [], [], [], [], [])
+
+clean_piece : (xs : Bytes) → wire.Clean xs → wire.pieces xs ≡ (xs, [])
+clean_piece xs h = sym (ap wire.pieces (append-nil xs)) ∙ wire.prepend xs [] h ∙ rw (append-nil)
+
+clear_collect : (v : s.Field) → ValidId v →
+    s.collect (s.clear_body v) ≡ Ok (clear_raw v)
+clear_collect None _ = refl
+clear_collect (Some xs) h =
+    walk_pieces (s.clear_body (Some xs)) [] (Ok empty) ∙
+    rw (clean_piece xs (s.path_clean xs 1 0 (grind)))
+        (add_id (Some xs) [] (clear_raw None) h)
+
+clear_fits : (v : s.Field) → ValidId v → Fits (s.clear_body v) 3211
+clear_fits None _ = grind
+clear_fits (Some xs) h = (intact xs (path_value xs 1 0 (grind)), grind)
+
+clear_valid : (v : s.Field) → ValidId v → s.bad_id v ≡ false
+clear_valid None _ = refl
+clear_valid (Some xs) h = rw (h)
+
+clear_decode : (v : s.Field) (end : Terminator) → ValidId v → s.present Utf8 v →
+    s.decode_body (s.clear_body v) end ToTerminal ≡ Ok (Clear v)
+clear_decode v end h u =
+    let f = clear_fits v h in
+    rw (budget (s.clear_body v) end f, f.0, dispatch, clear_collect v h, identifier v h u)
+
+pub clear_roundtrip : (v : s.Field) (end : Terminator) → ValidId v → s.present Utf8 v →
+    (elim (s.encode_clear v end) [ Err e ↦ Err e | Ok frame ↦ s.decode frame ToTerminal ]
+        ≡ Ok (Clear v, end))
+clear_roundtrip v end h u =
+    rw (clear_valid v h, fits_frame (s.clear_body v) end (clear_fits v h),
+        s.unframe_correct (s.clear_body v) end, clear_decode v end h u)
+
