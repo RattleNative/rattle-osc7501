@@ -86,7 +86,7 @@ The native library sets `#![total]`. Rattle checks termination and panic freedom
 | Evidence | What it covers |
 |---|---|
 | Implementation contracts | Paths, apps, progress, state and kind tokens, Base64 loops, UTF-8, encoding and decoding all message variants, framing, scanner events, exact record lookup, inherited apps and store updates |
-| Model theorems | Bounded, padded Base64 round trips, public codec round trips with BEL and ST, capacity preservation across mixed store operations, and chunk-independent decoded events and store results through EOF |
+| Model theorems | Bounded, padded Base64 round trips, public codec round trips with BEL and ST, capacity, unique keys and eviction order across mixed store operations, and chunk-independent decoded events and store results through EOF |
 | Runtime tests | Whole wire frames, UTF-8, malformed inputs, scanner event assembly, EOF, Wasm integration and three-way comparisons of native, Rust and Wasm traces |
 
 The [round-trip proofs](osc7501/proofs/Roundtrip.antt) cover printable reports, valid clears and queries sent to a terminal, and capability replies that fit the wire budget sent to a program. The [pipeline proof](osc7501/proofs/Events.antt) shows that processing the same bytes in different chunks preserves the final store when the caller applies successful messages in order and continues after errors. The Wasm compatibility build removes Rattle annotations.
@@ -107,7 +107,7 @@ The test suite includes all 185 [termstate vectors](tests/fixtures/README.md), g
 
 The [Bazel consumer](tests/consumer.py) checks that a separate module can build and run the status example from a source archive. It uses a temporary registry. Public registry availability and independent review are tracked in [issue #1](https://github.com/RattleNative/rattle-osc7501/issues/1).
 
-For upgrades, test the public Rattle API and the [JavaScript API](wasm/README.md) against your application. Keep the JavaScript adapter and Wasm binary from the same revision. The current checks compare behavior within one checkout. A 1.0 compatibility review should also rebuild consumers written against earlier releases and document any changes to wire bytes, error variants and store behavior.
+For upgrades, test the public Rattle API and the [JavaScript API](wasm/README.md) against your application. Keep the JavaScript adapter and Wasm binary from the same revision. CI [rebuilds v0.11.0 consumers](docs/VERIFICATION.md#previous-release-consumers) against the current public APIs. See the [1.0 readiness checklist](docs/STABILITY.md) for remaining compatibility decisions.
 
 ## Full WebAssembly API
 
