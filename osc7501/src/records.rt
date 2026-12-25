@@ -28,8 +28,8 @@ fn replace(rows: &mut Vec<Report>, cap: usize, slot: Option<usize>, report: Repo
 }
 
 #[test]
+#[partial]
 fn invalid_store_parameters_are_atomic()
-    panics_only_if { ⊤ }
 {
     let mut rows = Vec::new();
     let r = Report::new(crate::State::Idle);

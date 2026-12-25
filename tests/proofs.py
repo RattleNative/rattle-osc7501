@@ -31,6 +31,8 @@ def reject(path, old, new, diagnostic):
 
 
 if __name__ == "__main__":
+    reject("src/text.rs", "    !text", "    if text.len() == 11 { loop {} }\n    !text",
+           "`text-single_line` has goals")
     reject("src/text.rs", "    !text", "    if text.len() == 11 { panic!() }\n    !text",
            "`text-single_line` has goals")
     reject("src/wire.rt", "b\":title=\"", "b\":msg=\"", "`wire-title` has goals")
