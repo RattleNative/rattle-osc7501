@@ -1,3 +1,6 @@
+from Prim.Native.Nat use zero, suc
+from std.Path use sym, subst
+from Rattle.osc7501.types use model-Terminator as Terminator, Bel, St, ToTerminal
 from Rattle.core.specs.Text.Str use is_utf8
 from Rattle.osc7501.types use Report as MakeReport, Title, Message as BadMessage
 from std.Path use ap, ◌∙◌
@@ -272,3 +275,65 @@ report r h =
     rw (collect_report r h.0, identifier r.id h.0.0 h.1, text 192 Title r.title h.0.4 h.3,
         text 2048 BadMessage r.msg h.0.5 h.4, not_clear r.state, tok.state_roundtrip r.state,
         app r.app h.0.1 h.2, kind r.state r.kind h.0.2, progress r.state r.progress h.0.3)
+
+abbrev Fits : Bytes → ℕ → Type 0
+Fits xs n = (s.intact xs ≡ true) × (length xs ≤ n)
+
+intact : (xs : Bytes) → Value xs → s.intact xs ≡ true
+intact [] _ = refl
+intact (b ∷ xs) h = rw (intact xs (grind)) (grind)
+
+join : (xs ys : Bytes) → s.intact xs ≡ true → s.intact ys ≡ true → s.intact (xs ++ ys) ≡ true
+join [] ys _ h = h
+join (b ∷ xs) ys h p = rw (join xs ys (grind) p) (grind)
+
+add : (k : Bytes) (v : s.Field) (tail : Bytes) (n m : ℕ) →
+    Value k → Within n v → Fits tail m → Fits (wire.suffix k v ++ tail) (length k + 2 + n + m)
+add k None tail n m _ _ h = (h.0, omega h.1)
+add k (Some xs) tail n m key h t =
+    (join (wire.suffix k (Some xs)) tail (join k (61 ∷ xs) (intact k key) (intact xs h.0)) t.0,
+        rw (length-append (wire.suffix k (Some xs)) tail, length-append k (61 ∷ xs)) (omega (h.1, t.1)))
+
+id_bound : (v : s.Field) → s.present (λ xs. s.valid xs ≡ true) v → Within 128 v
+id_bound None _ = grind
+id_bound (Some xs) h = (path_value xs 1 0 (grind), grind)
+
+extras : (w : wire.Slots) → Good w → Fits (wire.extras w) 3198
+extras w h =
+    add wire.id_key w.0 _ 128 _ refl (id_bound w.0 h.0)
+    (add wire.kind_key w.1 _ 10 _ refl h.1
+    (add wire.progress_key w.2 _ 3 _ refl h.2
+    (add wire.app_key w.3 _ 32 _ refl h.3
+    (add wire.title_key w.4 _ 256 _ refl h.4
+    (add wire.msg_key w.5 [] 2732 0 refl h.5 (grind))))))
+
+pub body_bound : (r : Report) → s.admissible r → Fits (s.serialize [] (s.fields r)) 3211
+body_bound r h = subst (λ xs. Fits xs 3211) (sym (s.serialize_body r))
+    (join (tok.state r.state) (wire.extras (s.slots r)) (intact (tok.state r.state) (state_value r.state).0)
+        (extras (s.slots r) (good r h)).0,
+    rw (length-append (tok.state r.state) (wire.extras (s.slots r)))
+        (omega ((state_value r.state).1, (extras (s.slots r) (good r h)).1)))
+
+budget : (xs : Bytes) (end : Terminator) → Fits xs 3211 →
+    ltb 4096 (length xs + 7 + length (tok.ending end)) ≡ false
+budget xs Bel h = grind h.1
+budget xs St h = grind h.1
+
+not_feature : (n : ℕ) (xs : Bytes) → tok.same (s.trim (take n (115 ∷ xs))) [ 63 ] ≡ false
+not_feature zero xs = refl
+not_feature (suc n) xs = refl
+
+dispatch : (xs : Bytes) → s.dispatch (115 ∷ xs) ToTerminal ≡ s.decode_report (115 ∷ xs)
+dispatch xs = rw (not_feature (s.first (115 ∷ xs) 58 0) xs)
+
+pub body : (r : Report) (end : Terminator) → Printable r →
+    s.decode_body (s.serialize [] (s.fields r)) end ToTerminal ≡ Ok (MakeReport r)
+body r end h =
+    let fits = body_bound r h.0 in
+    rw (budget (s.serialize [] (s.fields r)) end fits, fits.0, dispatch) (report r h)
+
+pub public_roundtrip : (r : Report) (end : Terminator) → Printable r →
+    s.decode (s.framed (s.serialize [] (s.fields r)) end) ToTerminal ≡ Ok (MakeReport r, end)
+public_roundtrip r end h =
+    rw (s.unframe_correct (s.serialize [] (s.fields r)) end, body r end h)
+
