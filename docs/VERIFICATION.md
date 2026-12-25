@@ -1,6 +1,6 @@
 # Verification and testing
 
-This describes the current checkout. The [v0.10.0 report](https://github.com/RattleNative/rattle-osc7501/blob/v0.10.0/docs/VERIFICATION.md) records the scope of the latest release.
+This describes the current checkout. The [v0.10.0 report](https://github.com/RattleNative/rattle-osc7501/blob/v0.10.0/docs/VERIFICATION.md) records the scope of the previous release.
 
 ## What Rattle checks
 

@@ -10,9 +10,9 @@ Run from the repository root with Bash, Git, gzip and GNU coreutils. This also
 works for tags created before the workflow was added.
 
 ```bash
-tools/package-source.sh v0.10.0
-cd build/source/v0.10.0
-sha256sum -c rattle_osc7501-0.10.0.tar.gz.sha256
+tools/package-source.sh v0.11.0
+cd build/source/v0.11.0
+sha256sum -c rattle_osc7501-0.11.0.tar.gz.sha256
 ```
 
 The script reads the tagged commit, including both licenses and the test
@@ -26,7 +26,7 @@ ready, run these commands from the repository root.
 
 ```bash
 tools/package-source.sh HEAD
-python3 tests/consumer.py build/source/HEAD/rattle_osc7501-0.10.0.tar.gz
+python3 tests/consumer.py build/source/HEAD/rattle_osc7501-0.11.0.tar.gz
 ```
 
 Pass the tagged tarball instead to check a release candidate. The test creates
@@ -71,7 +71,7 @@ node tests/fields.mjs tests/fixtures/parse.json
 From the directory containing all three release archives, run the following commands.
 
 ```bash
-sha256sum native-evidence.zip rattle-osc7501-v0.10.0-wasm.zip rattle_osc7501-0.10.0.tar.gz > SHA256SUMS
+sha256sum native-evidence.zip rattle-osc7501-v0.11.0-wasm.zip rattle_osc7501-0.11.0.tar.gz > SHA256SUMS
 sha256sum -c SHA256SUMS
 ```
 
@@ -82,13 +82,13 @@ source tree.
 
 ## Registry integration
 
-For v0.10.0, set `strip_prefix` to `rattle_osc7501-0.10.0` and use the release
+For v0.11.0, set `strip_prefix` to `rattle_osc7501-0.11.0` and use the release
 asset URL for the tarball. Compute Bazel's integrity value from the exact
 file being published.
 
 ```bash
 printf 'sha256-'
-openssl dgst -sha256 -binary rattle_osc7501-0.10.0.tar.gz | openssl base64 -A
+openssl dgst -sha256 -binary rattle_osc7501-0.11.0.tar.gz | openssl base64 -A
 printf '\n'
 ```
 

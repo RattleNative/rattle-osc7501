@@ -6,7 +6,7 @@
 
 A Rattle library for the [Program Status Protocol, revision 0.4](https://www.superlogical.com/rex/docs/build/program-status). A CLI can report progress, a terminal can keep records for each pane, and a log viewer can extract reports from mixed output. The library leaves terminal I/O and presentation to the caller.
 
-**v0.10.0 is a pre-1.0 release.** Pin the tag for reproducible builds. The API may change before 1.0. See the [JavaScript and Wasm guide](wasm/README.md) and [verification report](docs/VERIFICATION.md).
+**v0.11.0 is a pre-1.0 release.** Pin the tag for reproducible builds. The API may change before 1.0. See the [JavaScript and Wasm guide](wasm/README.md) and [verification report](docs/VERIFICATION.md).
 
 ## Send and receive a report
 
@@ -38,7 +38,7 @@ Check out this repository and [Rattle](https://github.com/relationalproof/rattle
 
 ```starlark
 bazel_dep(name = "rattle")
-bazel_dep(name = "rattle_osc7501", version = "0.10.0")
+bazel_dep(name = "rattle_osc7501", version = "0.11.0")
 local_path_override(module_name = "rattle", path = "../rattle/rattle")
 local_path_override(module_name = "rattle_osc7501", path = "../rattle-osc7501")
 ```
@@ -81,7 +81,7 @@ Send `Event::Prompt` or `Event::ProcessExit` to drop working and blocked records
 
 ## Verification and tests
 
-The native library sets `#![total]`. Rattle checks termination and panic freedom under its execution assumptions. Only test functions opt out. See the [verification report](docs/VERIFICATION.md) for the evidence from contracts through the native executable and the [v0.10.0 report](https://github.com/RattleNative/rattle-osc7501/blob/v0.10.0/docs/VERIFICATION.md) for the latest release.
+The native library sets `#![total]`. Rattle checks termination and panic freedom under its execution assumptions. Only test functions opt out. See the [verification report](docs/VERIFICATION.md) for the evidence from contracts through the native executable and the [v0.10.0 report](https://github.com/RattleNative/rattle-osc7501/blob/v0.10.0/docs/VERIFICATION.md) for the previous release.
 
 | Evidence | What it covers |
 |---|---|
