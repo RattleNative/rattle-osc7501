@@ -1,0 +1,75 @@
+//! Capability lists retain order and duplicates, ignoring unknown tokens.
+use crate::{Capabilities, State, Kind, Error, Message};
+
+fn token(mut caps: Capabilities, states: bool, word: &[u8]) -> Capabilities
+    ensures { result ≡ specs.cap_token caps states word.now }
+{
+    if states {
+        if let Some(s) = State::parse(word) { caps.states.push(s); }
+    } else if let Some(k) = Kind::parse(word) {
+        caps.kinds.push(k);
+    }
+    caps
+}
+
+fn list(mut caps: Capabilities, states: bool, input: &[u8]) -> Capabilities
+    ensures { result ≡ specs.cap_list caps states input.now }
+{
+    if states { caps.states = Vec::new(); } else { caps.kinds = Vec::new(); }
+    let mut rest = input;
+    let mut width = 0usize;
+    for &b in input {
+        if b == b',' {
+            let (word, tail) = rest.split_at(width);
+            caps = token(caps, states, word);
+            rest = tail.split_at(1).1;
+            width = 0;
+        } else {
+            width += 1;
+        }
+    }
+    token(caps, states, rest)
+}
+
+impl Default for Capabilities {
+    fn default() -> Self { defaults() }
+}
+
+fn defaults() -> Capabilities
+    ensures { result ≡ specs.defaults }
+{
+    Capabilities {
+        states: vec![State::Idle, State::Working, State::Done, State::Blocked, State::Error],
+        kinds: vec![Kind::Permission, Kind::Question, Kind::Auth],
+    }
+}
+
+fn apply(caps: Capabilities, pair: &[u8]) -> Result<Capabilities, Error>
+    ensures { result ≡ specs.cap_apply caps pair.now }
+{
+    if let Some((key, val)) = crate::parser::field(pair, false)? {
+        if key == b"states" { return Ok(list(caps, true, val)); }
+        if key == b"kinds" { return Ok(list(caps, false, val)); }
+    }
+    Ok(caps)
+}
+
+// The validated feature marker "?" has no '=' and is ignored by field().
+pub(crate) fn capabilities(body: &[u8]) -> Result<Message, Error>
+    ensures { result ≡ specs.reply body.now }
+{
+    let mut caps = defaults();
+    let mut rest = body;
+    let mut width = 0usize;
+    for &b in body {
+        if b == b':' {
+            let (pair, tail) = rest.split_at(width);
+            caps = apply(caps, pair)?;
+            rest = tail.split_at(1).1;
+            width = 0;
+        } else {
+            width += 1;
+        }
+    }
+    Ok(Message::Reply(apply(caps, rest)?))
+}

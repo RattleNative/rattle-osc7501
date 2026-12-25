@@ -66,21 +66,6 @@ pub struct Capabilities {
     pub kinds: Vec<Kind>,
 }
 
-impl Default for Capabilities {
-    fn default() -> Self {
-        Self {
-            states: vec![
-                State::Idle,
-                State::Working,
-                State::Done,
-                State::Blocked,
-                State::Error,
-            ],
-            kinds: vec![Kind::Permission, Kind::Question, Kind::Auth],
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(
     target_arch = "wasm32",

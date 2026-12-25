@@ -31,10 +31,10 @@ def reject(path, old, new, diagnostic):
 
 
 if __name__ == "__main__":
-    reject("src/decode.rt", "    let mut caps =", "    if body.len() == 11 { loop {} }\n    let mut caps =",
-           "`decode-capabilities` has goals")
-    reject("src/decode.rt", "    let mut caps =", "    if body.len() == 11 { panic!() }\n    let mut caps =",
-           "`decode-capabilities` has goals")
+    reject("src/encode.rs", "    let mut bytes = PREFIX", "    if end == Terminator::Bel { loop {} }\n    let mut bytes = PREFIX",
+           "`encode-feature_probe` has goals")
+    reject("src/encode.rs", "    let mut bytes = PREFIX", "    if end == Terminator::Bel { panic!() }\n    let mut bytes = PREFIX",
+           "`encode-feature_probe` has goals")
     reject("src/wire.rt", "saturating_sub(2)", "saturating_sub(3)", "`wire-unframe` has goals")
     reject("src/wire.rt", "b\":title=\"", "b\":msg=\"", "`wire-title` has goals")
     reject("specs/Wire.antt", "eqb b 105", "eqb b 106", "collect_id (Some xs)")

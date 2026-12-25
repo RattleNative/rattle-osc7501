@@ -541,3 +541,17 @@ fn report_error_precedence()
         assert_eq!(decode_body(input.as_bytes(), Terminator::Bel, Direction::ToTerminal), Err(error));
     }
 }
+
+#[test]
+#[partial]
+fn capability_lists_replace_preserve_order_and_ignore_unknown_tokens()
+{
+    let input = b" \t? :states=idle:states=,done,other,done,blocked,:kinds=auth:kinds=,question,,auth:states=!";
+    let caps = Capabilities {
+        states: vec![State::Done, State::Done, State::Blocked],
+        kinds: vec![Kind::Question, Kind::Auth],
+    };
+    assert_eq!(decode_body(input, Terminator::Bel, Direction::ToProgram), Ok(Message::Reply(caps)));
+    assert_eq!(decode_body(b"?:states=:kinds=other", Terminator::St, Direction::ToProgram),
+        Ok(Message::Reply(Capabilities { states: vec![], kinds: vec![] })));
+}
