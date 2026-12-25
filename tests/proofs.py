@@ -36,6 +36,23 @@ if __name__ == "__main__":
         reject("src/model.rs", constructor,
                constructor + "\n        if state == State::Done { " + invalid + " }",
                "`model-impl-Report-new` has goals")
+    reject("src/encode.rt", "out.push(b'?')", "out.push(b'!')", "`encode-encode` has goals")
+    reject("src/encode.rt", 'b"state=clear"', 'b"state=idle"', "`encode-clear` has goals")
+    reject("src/encode.rt", 'b":kinds="', 'b":states="', "`encode-reply` has goals")
+    reject("src/encode.rt", "out.len() > MAX_SEQUENCE { return Err",
+           "out.len() >= MAX_SEQUENCE { return Err", "`encode-bounded` has goals")
+    reject("src/scan.rt", "self.wire_len > end", "self.wire_len >= end",
+           "`scan-impl-Scanner-complete` has goals")
+    reject("src/scan.rt", "flush(&mut events, &mut bytes);", "",
+           "`scan-impl-Scanner-feed` has goals")
+    reject("src/scan.rt", "self.wire_len = len;", "self.wire_len = 0;",
+           "`scan-impl-Scanner-step` has goals")
+    reject("src/store.rt", "capacity.clamp(64, 256)", "capacity.clamp(65, 256)",
+           "`store-impl-Store-new` has goals")
+    reject("src/store.rt", "Event::SoftReset => {}", "Event::SoftReset => self.rows.clear(),",
+           "`store-impl-Store-event` has goals")
+    reject("src/store.rt", "self.rows), parent", 'self.rows), b""',
+           "`store-impl-Store-apply` has goals")
     reject("src/parser.rt", "b == sep", "b != sep", "`parser-first` has goals")
     reject("src/parser.rt", "k.len() > 16", "k.len() > 17", "`parser-field` has goals")
     reject("src/parser.rt", "raw.msg = val", "raw.title = val", "`parser-assign` has goals")
