@@ -1,3 +1,4 @@
+from RattleGenerated.Prelude use not, ◌||◌
 from Prim.Native.Nat use zero, suc
 from std.Path use sym, subst
 from Rattle.osc7501.types use model-Terminator as Terminator, Bel, St, ToTerminal
@@ -337,3 +338,44 @@ pub public_roundtrip : (r : Report) (end : Terminator) → Printable r →
 public_roundtrip r end h =
     rw (s.unframe_correct (s.serialize [] (s.fields r)) end, body r end h)
 
+
+checked : (p : Bytes → Bool) (v : s.Field) → s.present (λ xs. p xs ≡ true) v →
+    elim v [ None ↦ false | Some xs ↦ not (p xs) ] ≡ false
+checked p None _ = refl
+checked p (Some xs) h = rw (h)
+
+kind_ok : (st : State) (v : Option Kind) → s.present (λ _. tok.allows_kind st ≡ true) v →
+    elim v [ None ↦ false | Some _ ↦ not (tok.allows_kind st) ] ≡ false
+kind_ok st None _ = refl
+kind_ok st (Some k) h = rw (h)
+
+progress_ok : (st : State) (v : Option ℕ) →
+    s.present (λ n. (tok.allows_progress st ≡ true) × (n ≤ 100)) v →
+    elim v [ None ↦ false | Some n ↦ ltb 100 n || not (tok.allows_progress st) ] ≡ false
+progress_ok st None _ = refl
+progress_ok st (Some n) h = grind (h.0, h.1)
+
+writable : (n : ℕ) (v : s.Field) → s.present (s.text_ok n) v → s.present Text v →
+    s.writable v n ≡ true
+writable n None _ _ = refl
+writable n (Some xs) h t = rw (h.2, h.1, t.1)
+
+validated : (r : Report) → Printable r → s.validation r ≡ None
+validated r h =
+    rw (checked s.valid r.id h.0.0, checked s.valid_app r.app h.0.1,
+        kind_ok r.state r.kind h.0.2, progress_ok r.state r.progress h.0.3,
+        writable 192 r.title h.0.4 h.3, writable 2048 r.msg h.0.5 h.4)
+
+fits_frame : (xs : Bytes) (end : Terminator) → Fits xs 3211 →
+    ltb 4096 (length (s.framed xs end)) ≡ false
+fits_frame xs Bel h = rw (length-append xs [ 7 ]) (grind h.1)
+fits_frame xs St h = rw (length-append xs [ 27, 92 ]) (grind h.1)
+
+-- Both calls must succeed. The payload and terminator must both be unchanged.
+pub encode_decode : (r : Report) (end : Terminator) → Printable r →
+    elim (s.encode_report r end) [ Err _ ↦ false | Ok _ ↦ true ] ≡ true ×
+    (elim (s.encode_report r end) [ Err e ↦ Err e | Ok frame ↦ s.decode frame ToTerminal ]
+        ≡ Ok (MakeReport r, end))
+encode_decode r end h =
+    rw (validated r h, fits_frame (s.serialize [] (s.fields r)) end (body_bound r h.0))
+        (refl, public_roundtrip r end h)
