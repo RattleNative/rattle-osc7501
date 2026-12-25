@@ -1,3 +1,6 @@
+from Rattle.core.specs.Lemmas.Text.Str use test_in, test_out
+from Rattle.core.specs.Text.Utf8 use IsUtf8
+from Rattle.core.specs.Text.Str use is_utf8
 from Rattle.osc7501.types use parser-Raw
 from RattleGenerated.Prelude use Result, Err, Ok, not
 from Rattle.osc7501.types use model-Error, Limit, Id
@@ -410,3 +413,19 @@ scan_pairs (b ∷ xs) rest n r = cond (eqb b 58)
 
 abbrev pub collect : wire.Bytes → Result Raw model-Error
 collect body = scan_pairs body body 0 ([], [], [], [], [], [], [])
+
+-- On UTF-8 input, DEL and C0 are single bytes. C1 is C2 80 through C2 9F.
+abbrev pub line : Bool → wire.Bytes → Bool
+line prev [] = true
+line prev (b ∷ xs) = cond (ltb b 32 || eqb b 127 || (prev && leb 128 b && leb b 159))
+    false (line (eqb b 194) xs)
+
+abbrev pub utf8 : wire.Bytes → Field
+utf8 xs = cond (is_utf8 xs) (Some xs) None
+
+abbrev pub decode_text : wire.Bytes → ℕ → Field
+decode_text xs limit = elim (base64.decode xs limit) [ None ↦ None | Some bytes ↦
+    elim (utf8 bytes) [ None ↦ None | Some s ↦ cond (line false s) (Some s) None ] ]
+
+pub rejected_utf8 : (xs : wire.Bytes) → ¬ (IsUtf8 xs) → is_utf8 xs ≡ false
+rejected_utf8 xs h = grind (test_out xs, h)

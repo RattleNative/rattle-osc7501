@@ -1,0 +1,30 @@
+//! Base64 of single-line UTF-8. Check both the wire and decoded byte limits.
+pub(crate) use crate::base64::append;
+
+pub(crate) fn single_line(text: &str) -> bool
+    ensures { result ≡ specs.line false text.now }
+{
+    let mut prev = false;
+    for &b in text.as_bytes() {
+        if b < 32 || b == 127 || (prev && b >= 128 && b <= 159) { return false; }
+        prev = b == 194;
+    }
+    true
+}
+
+pub(crate) fn utf8(bytes: Vec<u8>) -> Option<String>
+    ensures { result ≡ specs.utf8 bytes }
+{
+    match String::from_utf8(bytes) {
+        Ok(text) => Some(text),
+        Err(_) => None,
+    }
+}
+
+pub(crate) fn decode(input: &[u8], limit: usize) -> Option<String>
+    ensures { result ≡ specs.decode_text input.now limit }
+{
+    let out = crate::base64::decode(input, limit)?;
+    let text = utf8(out)?;
+    if single_line(&text) { Some(text) } else { None }
+}

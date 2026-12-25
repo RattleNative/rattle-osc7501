@@ -31,10 +31,10 @@ def reject(path, old, new, diagnostic):
 
 
 if __name__ == "__main__":
-    reject("src/text.rs", "    !text", "    if text.len() == 11 { loop {} }\n    !text",
-           "`text-single_line` has goals")
-    reject("src/text.rs", "    !text", "    if text.len() == 11 { panic!() }\n    !text",
-           "`text-single_line` has goals")
+    reject("src/decode.rs", "    let mut caps =", "    if body.len() == 11 { loop {} }\n    let mut caps =",
+           "`decode-capabilities` has goals")
+    reject("src/decode.rs", "    let mut caps =", "    if body.len() == 11 { panic!() }\n    let mut caps =",
+           "`decode-capabilities` has goals")
     reject("src/wire.rt", "saturating_sub(2)", "saturating_sub(3)", "`wire-unframe` has goals")
     reject("src/wire.rt", "b\":title=\"", "b\":msg=\"", "`wire-title` has goals")
     reject("specs/Wire.antt", "eqb b 105", "eqb b 106", "collect_id (Some xs)")
