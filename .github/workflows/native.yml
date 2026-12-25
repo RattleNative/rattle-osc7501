@@ -28,6 +28,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           path: protocol
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/checkout@v6
         with:
@@ -62,6 +63,10 @@ jobs:
           rustup target add wasm32-unknown-unknown
           wasm/build.sh
           tests/differential.sh
+      - name: Check v0.11.0 consumers against the new library
+        if: matrix.suite == 'verify'
+        working-directory: protocol
+        run: tests/previous.sh
       - name: Check native proof and executable evidence
         if: matrix.suite == 'verify'
         working-directory: protocol
