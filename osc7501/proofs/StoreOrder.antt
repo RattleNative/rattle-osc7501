@@ -1,0 +1,49 @@
+from Rattle.osc7501.types use model-Report as Row
+use Rattle.osc7501.specs as s
+from RattleGenerated.Prelude use Bool, List, ℕ, [], ◌∷◌, ◌++◌, ◌≡◌, ◌+◌,
+    length, Option, None, Some, take, drop, cond, not, refl, true, false, ◌&&◌, eqb
+
+abbrev key : Row → List ℕ
+key x = s.store.address x.id
+
+abbrev hit : Row → Row → Bool
+hit x r = s.store.same s.subtree (key x) (key r)
+
+same_key : (x y : List ℕ) → s.store.same s.subtree x y ≡ true → x ≡ y
+same_key [] [] h = refl
+same_key [] (b ∷ bs) h = grind
+same_key (a ∷ aa) [] h = grind
+same_key (a ∷ aa) (b ∷ bs) h = grind (same_key aa bs (grind))
+
+abbrev position : List Row → Row → Option ℕ
+position [] r = None
+position (x ∷ xs) r = cond (hit x r) (Some 0)
+    (elim (position xs r) [ None ↦ None | Some i ↦ Some (i + 1) ])
+
+offset : (xs : List Row) (r : Row) (n : ℕ) →
+    s.store.find s.subtree xs (key r) n ≡
+    elim (position xs r) [ None ↦ None | Some i ↦ Some (n + i) ]
+offset [] r n = refl
+offset (x ∷ xs) r n = grind (offset xs r (n + 1))
+
+-- Remove the first matching key without moving any other record.
+abbrev pub erase : List Row → Row → List Row
+erase [] r = []
+erase (x ∷ xs) r = cond (hit x r) xs (x ∷ erase xs r)
+
+remove_index : (xs : List Row) (r : Row) →
+    erase xs r ≡ elim (position xs r) [
+        None ↦ xs | Some i ↦ take i xs ++ drop (i + 1) xs ]
+remove_index [] r = refl
+remove_index (x ∷ xs) r = grind (remove_index xs r)
+
+-- Only a new key at capacity evicts the oldest record.
+abbrev pub survivors : List Row → ℕ → Row → List Row
+survivors xs cap r = elim (position xs r) [
+    None ↦ cond (eqb (length xs) cap) (drop 1 xs) xs
+    | Some _ ↦ erase xs r ]
+
+pub update_order : (xs : List Row) (cap : ℕ) (r : Row) →
+    s.updated xs cap (s.location xs r) r ≡ survivors xs cap r ++ [ r ]
+update_order xs cap r = grind (offset xs r 0, remove_index xs r)
+
