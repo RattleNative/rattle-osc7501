@@ -1,3 +1,4 @@
+from native.List use length-append
 from Rattle.core.specs.Lemmas.Text.Str use test_in
 from RattleGenerated.Prelude use ThisTarget
 pub mod Roundtrip
@@ -9,4 +10,4 @@ from std.List use append-nil, append_assoc
 from Rattle.osc7501.specs use rejected_utf8, trim_space, trim_keep
 from Rattle.osc7501.specs.Base64 use strip_pad, strip_symbol
 
-pub ruleset default_tactic = (auto, test_in, rejected_utf8, append-nil, append_assoc, strip_pad, strip_symbol, trim_space, trim_keep)
+pub ruleset default_tactic = (auto, length-append, test_in, rejected_utf8, append-nil, append_assoc, strip_pad, strip_symbol, trim_space, trim_keep)

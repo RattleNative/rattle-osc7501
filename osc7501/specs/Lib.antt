@@ -544,8 +544,24 @@ encode_clear id end =
     cond (bad_id id) (Err Id)
         (cond (ltb 4096 (length out)) (Err Limit) (Ok out))
 
+abbrev pub words : {A : Type 0} → (A → wire.Bytes) → Bool → List A → wire.Bytes
+words name comma [] = []
+words name comma (x ∷ xs) =
+    (cond comma [ 44 ] []) ++ (name x ++ words name true xs)
+
+abbrev pub reply_body : Caps → wire.Bytes
+reply_body c = [ 63, 58, 115, 116, 97, 116, 101, 115, 61 ] ++
+    (words tokens.state false c.states ++ ([ 58, 107, 105, 110, 100, 115, 61 ] ++ words tokens.kind false c.kinds))
+
+abbrev pub encode_reply : Caps → Terminator → Result wire.Bytes model-Error
+encode_reply c end =
+    let out = ((((stream.header ++ [ 63, 58, 115, 116, 97, 116, 101, 115, 61 ]) ++
+        words tokens.state false c.states) ++ [ 58, 107, 105, 110, 100, 115, 61 ]) ++
+        words tokens.kind false c.kinds) ++ tokens.ending end in
+    cond (ltb 4096 (length out)) (Err Limit) (Ok out)
+
 abbrev pub encoding : Msg → Terminator → Result wire.Bytes model-Error → Type 0
 encoding (MakeReport r) end result = result ≡ encode_report r end
 encoding (Clear id) end result = result ≡ encode_clear id end
 encoding Query end result = result ≡ Ok (framed [ 63 ] end)
-encoding (Reply _) _ _ = ⊤
+encoding (Reply c) end result = result ≡ encode_reply c end

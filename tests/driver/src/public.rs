@@ -16,6 +16,7 @@ fn reject(store: &mut Store, report: Report, error: Error) {
 
 pub fn check() {
     feature_detection();
+    reply_boundaries();
     decoder_boundaries();
     report_chunks();
     prefix_eof();
@@ -251,5 +252,37 @@ fn decoder_boundaries() {
         let frame = encode(&message, end).unwrap();
         assert_eq!(frame.len(), if end == Terminator::St { 3220 } else { 3219 });
         assert_eq!(decode(&frame, Direction::ToTerminal), Ok((message, end)));
+    }
+}
+
+fn reply_boundaries() {
+    for end in [Terminator::Bel, Terminator::St] {
+        for caps in [
+            Capabilities { states: vec![], kinds: vec![] },
+            Capabilities {
+                states: vec![State::Done, State::Blocked, State::Done],
+                kinds: vec![Kind::Auth, Kind::Permission, Kind::Auth],
+            },
+        ] {
+            let message = Message::Reply(caps);
+            let frame = encode(&message, end).unwrap();
+            assert_eq!(decode(&frame, Direction::ToProgram), Ok((message, end)));
+            assert_eq!(decode(&frame, Direction::ToTerminal), Err(Error::Framing));
+        }
+        // Idle and auth each cost five bytes including the comma. Error adds one.
+        let extra = if end == Terminator::Bel { 4 } else { 3 };
+        for n in [extra, extra + 1] {
+            let mut states = vec![State::Error; n];
+            states.resize(813, State::Idle);
+            let reply = Message::Reply(Capabilities { states, kinds: vec![Kind::Auth] });
+            let result = encode(&reply, end);
+            if n == extra {
+                let frame = result.unwrap();
+                assert_eq!(frame.len(), 4096);
+                assert_eq!(decode(&frame, Direction::ToProgram), Ok((reply, end)));
+            } else {
+                assert_eq!(result, Err(Error::Limit));
+            }
+        }
     }
 }

@@ -70,6 +70,45 @@ fn clear(id: &Option<String>, end: Terminator) -> Result<Vec<u8>, Error>
     Ok(out)
 }
 
+fn states(out: &mut Vec<u8>, input: &[State]) -> bool
+    ensures { let full = out.old ++ specs.words specs.tokens.state false input.now in cond result (out.new ≡ full) (4096 < length full) }
+{
+    let mut comma = false;
+    for &item in input {
+        if comma { out.push(b','); }
+        out.extend_from_slice(item.name().as_bytes());
+        if out.len() > MAX_SEQUENCE { return false; }
+        comma = true;
+    }
+    true
+}
+
+fn kinds(out: &mut Vec<u8>, input: &[Kind]) -> bool
+    ensures { let full = out.old ++ specs.words specs.tokens.kind false input.now in cond result (out.new ≡ full) (4096 < length full) }
+{
+    let mut comma = false;
+    for &item in input {
+        if comma { out.push(b','); }
+        out.extend_from_slice(item.name().as_bytes());
+        if out.len() > MAX_SEQUENCE { return false; }
+        comma = true;
+    }
+    true
+}
+
+fn reply(caps: &Capabilities, end: Terminator) -> Result<Vec<u8>, Error>
+    ensures { result ≡ specs.encode_reply caps.now end }
+{
+    let mut out = PREFIX.to_vec();
+    out.extend_from_slice(b"?:states=");
+    if !states(&mut out, &caps.states) { return Err(Error::Limit); }
+    out.extend_from_slice(b":kinds=");
+    if !kinds(&mut out, &caps.kinds) { return Err(Error::Limit); }
+    out.extend_from_slice(end.bytes());
+    if out.len() > MAX_SEQUENCE { return Err(Error::Limit); }
+    Ok(out)
+}
+
 /// Return one complete frame. No bytes are written to a terminal.
 pub fn encode(message: &Message, end: Terminator) -> Result<Vec<u8>, Error>
     ensures { specs.encoding message.now end result }
@@ -86,31 +125,7 @@ pub fn encode(message: &Message, end: Terminator) -> Result<Vec<u8>, Error>
             out.extend_from_slice(end.bytes());
             out
         }
-        Message::Reply(caps) => {
-            let mut out = PREFIX.to_vec();
-            out.extend_from_slice(b"?:states=");
-            for (i, s) in caps.states.iter().enumerate() {
-                if i != 0 {
-                    out.push(b',');
-                }
-                out.extend_from_slice(s.name().as_bytes());
-                if out.len() > MAX_SEQUENCE {
-                    return Err(Error::Limit);
-                }
-            }
-            out.extend_from_slice(b":kinds=");
-            for (i, k) in caps.kinds.iter().enumerate() {
-                if i != 0 {
-                    out.push(b',');
-                }
-                out.extend_from_slice(k.name().as_bytes());
-                if out.len() > MAX_SEQUENCE {
-                    return Err(Error::Limit);
-                }
-            }
-            out.extend_from_slice(end.bytes());
-            out
-        }
+        Message::Reply(caps) => return reply(caps, end),
     };
     if out.len() > MAX_SEQUENCE {
         return Err(Error::Limit);

@@ -1,8 +1,9 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.osc7501.crate.given use caps-capabilities-given, caps-list-given, text-single_line-given, parser-collect-given, parser-first-given, parser-key-given, parser-value-given, parser-intact-given, wire-trim-given, base64-strip-given, base64-recover-given, base64-append-given, valid_app-given, valid_id-given, percent-given, in_subtree-given, records-locate-given, records-ended-given, records-clear-given, records-resolve-given
-from Rattle.osc7501.specs use cap_pairs, reply, cap_words, cap_list, line, scan_pairs, collect, view, first, left_trim, intact, value_bytes, lowercase, right_trim, trim, segment, valid_app as app_name, path, valid, decimal, percent as percentage, subtree, matches_path
+from Rattle.osc7501.crate.given use encode-states-given, encode-kinds-given, caps-capabilities-given, caps-list-given, text-single_line-given, parser-collect-given, parser-first-given, parser-key-given, parser-value-given, parser-intact-given, wire-trim-given, base64-strip-given, base64-recover-given, base64-append-given, valid_app-given, valid_id-given, percent-given, in_subtree-given, records-locate-given, records-ended-given, records-clear-given, records-resolve-given
+from Rattle.osc7501.specs use words, cap_pairs, reply, cap_words, cap_list, line, scan_pairs, collect, view, first, left_trim, intact, value_bytes, lowercase, right_trim, trim, segment, valid_app as app_name, path, valid, decimal, percent as percentage, subtree, matches_path
+from Rattle.osc7501.specs.Tokens use state, kind
 from Rattle.osc7501.specs.Base64 use padded, prefix, recover, strip
 from Rattle.osc7501.specs.Store use address, find, keep, survives, resolve
 from RattleGenerated.Prelude use ◌≡◌, ◌≤◌, length, ◌+◌, ◌++◌, false, not, None, Some
@@ -127,4 +128,16 @@ abbrev pub caps-capabilities {𝓁} : caps-capabilities-given {𝓁, _}
 caps-capabilities = record {
     loop-b = λ now. (now.width + length now.b-iterator ≡ length now.rest.now) ×
         (cap_pairs now.b-iterator now.rest.now now.width now.caps ≡ reply now.body.now);
+}
+
+abbrev pub encode-states {𝓁} : encode-states-given {𝓁, _}
+encode-states = record {
+    loop-item = λ now. now.out.old ++ words state now.comma now.item-iterator ≡
+        now.args.out.old ++ words state false now.input.now;
+}
+
+abbrev pub encode-kinds {𝓁} : encode-kinds-given {𝓁, _}
+encode-kinds = record {
+    loop-item = λ now. now.out.old ++ words kind now.comma now.item-iterator ≡
+        now.args.out.old ++ words kind false now.input.now;
 }
