@@ -43,6 +43,32 @@ def message(line):
 
 
 class Protocol(unittest.TestCase):
+    def test_full_store_order(self):
+        for requested, size in [(1, 64), (97, 97), (300, 256)]:
+            keys = [f"job/{i}" for i in range(size)]
+            steps = [f"report state=done:id={key}" for key in keys]
+
+            def check(expected):
+                lines = run("store", "\n".join(steps).encode(), str(requested))
+                actual = [message(line)["report"].get("id") for line in lines if line]
+                self.assertEqual(actual, expected, (requested, steps[-1]))
+
+            check(keys)
+            # Refresh the oldest and a middle key while full. Neither evicts.
+            for index in (0, size // 2):
+                key = keys.pop(index)
+                steps.append(f"report state=idle:id={key}")
+                keys.append(key)
+                check(keys)
+            steps.append("report state=done")
+            check(keys[1:] + [None])
+            steps.extend(["drop_idle", "process_exit"])
+            check(keys[1:-2] + [None])
+            steps.append("report state=clear:id=job")
+            check([None])
+            steps.append("reset")
+            check([])
+
     def test_mixed_updates(self):
         # Separate reference model using insertion order and parent path lookups.
         for seed in range(12):
