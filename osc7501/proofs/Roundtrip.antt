@@ -430,3 +430,78 @@ clear_roundtrip v end h u =
     rw (clear_valid v h, fits_frame (s.clear_body v) end (clear_fits v h),
         s.unframe_correct (s.clear_body v) end, clear_decode v end h u)
 
+
+-- Capability tokens are emitted in order, including duplicates. Each comma
+-- commits exactly one preceding token to the appropriate list.
+abbrev read_words : Bytes → Caps → Bool → Caps
+read_words xs c mode = s.cap_words xs xs 0 c mode
+
+
+state_word : (x : State) (rest : Bytes) (c : Caps) →
+    read_words (tok.state x ++ (44 ∷ rest)) c true ≡
+    read_words rest (record c { states = c.states ++ [ x ] }) true
+state_word Idle rest c = refl
+state_word Working rest c = refl
+state_word Done rest c = refl
+state_word Blocked rest c = refl
+state_word Error rest c = refl
+
+state_last : (x : State) (c : Caps) →
+    read_words (tok.state x) c true ≡ record c { states = c.states ++ [ x ] }
+state_last Idle c = refl
+state_last Working c = refl
+state_last Done c = refl
+state_last Blocked c = refl
+state_last Error c = refl
+
+state_list : (xs : List State) (c : Caps) →
+    read_words (s.words tok.state false xs) c true ≡ record c { states = c.states ++ xs }
+state_list [] c = rw (append-nil)
+state_list (x ∷ []) c = rw (append-nil, state_last x c)
+state_list (x ∷ y ∷ xs) c =
+    rw (state_word x (s.words tok.state false (y ∷ xs)) c,
+        state_list (y ∷ xs) (record c { states = c.states ++ [ x ] }), append_assoc)
+
+state_bytes : (x : State) (tail : Bytes) → Value tail → Value (tok.state x ++ tail)
+state_bytes Idle tail h = h
+state_bytes Working tail h = h
+state_bytes Done tail h = h
+state_bytes Blocked tail h = h
+state_bytes Error tail h = h
+
+state_values : (xs : List State) (comma : Bool) → Value (s.words tok.state comma xs)
+state_values [] _ = refl
+state_values (x ∷ xs) true = state_bytes x (s.words tok.state true xs) (state_values xs true)
+state_values (x ∷ xs) false = state_bytes x (s.words tok.state true xs) (state_values xs true)
+
+kind_word : (x : Kind) (rest : Bytes) (c : Caps) →
+    read_words (tok.kind x ++ (44 ∷ rest)) c false ≡
+    read_words rest (record c { kinds = c.kinds ++ [ x ] }) false
+kind_word Permission rest c = refl
+kind_word Question rest c = refl
+kind_word Auth rest c = refl
+
+kind_last : (x : Kind) (c : Caps) →
+    read_words (tok.kind x) c false ≡ record c { kinds = c.kinds ++ [ x ] }
+kind_last Permission c = refl
+kind_last Question c = refl
+kind_last Auth c = refl
+
+kind_list : (xs : List Kind) (c : Caps) →
+    read_words (s.words tok.kind false xs) c false ≡ record c { kinds = c.kinds ++ xs }
+kind_list [] c = rw (append-nil)
+kind_list (x ∷ []) c = rw (append-nil, kind_last x c)
+kind_list (x ∷ y ∷ xs) c =
+    rw (kind_word x (s.words tok.kind false (y ∷ xs)) c,
+        kind_list (y ∷ xs) (record c { kinds = c.kinds ++ [ x ] }), append_assoc)
+
+kind_bytes : (x : Kind) (tail : Bytes) → Value tail → Value (tok.kind x ++ tail)
+kind_bytes Permission tail h = h
+kind_bytes Question tail h = h
+kind_bytes Auth tail h = h
+
+kind_values : (xs : List Kind) (comma : Bool) → Value (s.words tok.kind comma xs)
+kind_values [] _ = refl
+kind_values (x ∷ xs) true = kind_bytes x (s.words tok.kind true xs) (kind_values xs true)
+kind_values (x ∷ xs) false = kind_bytes x (s.words tok.kind true xs) (kind_values xs true)
+
