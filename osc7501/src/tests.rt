@@ -491,3 +491,21 @@ fn field_errors_precede_overwrite_and_value_filtering()
         assert_eq!(decode_body(&body, Terminator::Bel, Direction::ToTerminal), Err(Error::Limit));
     }
 }
+
+#[test]
+#[partial]
+fn report_overwrites_accepted_fields_only()
+{
+    let body = b":state=idle::state=blocked:id=x:id=y:kind=auth:kind=question:progress=8:progress=90:app=a:app=b:title=QQ==:title=Qg==:msg=YQ==:msg=Yg==:extra=1:msg=!:state=!:idextra=z:";
+    let mut r = Report::new(State::Blocked);
+    r.id = Some("y".to_string());
+    r.kind = Some(Kind::Question);
+    r.progress = Some(90);
+    r.app = Some("b".to_string());
+    r.title = Some("B".to_string());
+    r.msg = Some("b".to_string());
+    assert_eq!(decode_body(body, Terminator::St, Direction::ToTerminal), Ok(Message::Report(r)));
+    let reset = b"state=blocked:app=a:app=a/b:progress=5:progress=101:kind=auth:kind=other:msg=QQ==:msg=";
+    assert_eq!(decode_body(reset, Terminator::Bel, Direction::ToTerminal),
+        Ok(Message::Report(Report::new(State::Blocked))));
+}

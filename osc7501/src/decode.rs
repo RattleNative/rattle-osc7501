@@ -36,50 +36,27 @@ fn decoded(s: &[u8], limit: usize, error: Error) -> Result<Option<String>, Error
 }
 
 fn report(body: &[u8]) -> Result<Message, Error> {
-    let mut state = &b""[..];
-    let mut id = None;
-    let mut app = None;
-    let mut kind = None;
-    let mut progress = None;
-    let mut title = &b""[..];
-    let mut msg = &b""[..];
-    for pair in body.split(|b| *b == b':') {
-        let Some((k, v)) = field(pair, true)? else {
-            continue;
-        };
-        match k {
-            b"state" => state = v,
-            b"id" => id = Some(String::from_utf8(v.to_vec()).map_err(|_| Error::Id)?),
-            b"app" => {
-                app = if valid_app(v) {
-                    String::from_utf8(v.to_vec()).ok()
-                } else {
-                    None
-                }
-            }
-            b"kind" => kind = Kind::parse(v),
-            b"progress" => {
-                let n = percent(v);
-                progress = if n <= 100 { Some(n) } else { None };
-            }
-            b"title" => title = v,
-            b"msg" => msg = v,
-            _ => {}
-        }
-    }
+    let raw = crate::parser::collect(body)?;
+    let id = if raw.id.is_empty() {
+        None
+    } else {
+        Some(String::from_utf8(raw.id.to_vec()).map_err(|_| Error::Id)?)
+    };
     // Even a clear must pass text validation before it can remove a record.
-    let title = decoded(title, MAX_TITLE, Error::Title)?;
-    let msg = decoded(msg, MAX_MSG, Error::Message)?;
-    if state == b"clear" {
+    let title = decoded(raw.title, MAX_TITLE, Error::Title)?;
+    let msg = decoded(raw.msg, MAX_MSG, Error::Message)?;
+    if raw.state == b"clear" {
         return Ok(Message::Clear(id));
     }
-    let state = State::parse(state).ok_or(Error::State)?;
-    if !state.allows_kind() {
-        kind = None;
-    }
-    if !state.allows_progress() {
-        progress = None;
-    }
+    let state = State::parse(raw.state).ok_or(Error::State)?;
+    let app = if valid_app(raw.app) {
+        String::from_utf8(raw.app.to_vec()).ok()
+    } else {
+        None
+    };
+    let kind = if state.allows_kind() { Kind::parse(raw.kind) } else { None };
+    let n = percent(raw.progress);
+    let progress = if state.allows_progress() && n <= 100 { Some(n) } else { None };
     Ok(Message::Report(Report {
         state,
         id,

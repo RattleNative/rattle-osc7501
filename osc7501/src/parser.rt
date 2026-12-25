@@ -74,3 +74,58 @@ pub(crate) fn field(pair: &[u8], is_report: bool) -> Result<Option<(&[u8], &[u8]
     }
     Ok(Some((k, v)))
 }
+
+/// Borrow only the last accepted value. Empty and absent have the same
+/// interpretation here because field() rejects explicit empty IDs.
+#[derive(Clone, Copy)]
+pub(crate) struct Raw<'a> {
+    pub state: &'a [u8],
+    pub id: &'a [u8],
+    pub kind: &'a [u8],
+    pub progress: &'a [u8],
+    pub app: &'a [u8],
+    pub title: &'a [u8],
+    pub msg: &'a [u8],
+}
+
+fn assign<'a>(mut raw: Raw<'a>, key: &[u8], val: &'a [u8]) -> Raw<'a>
+    ensures { specs.view result ≡ specs.assign (specs.view raw) key.now val.now }
+{
+    if key == b"state" { raw.state = val; }
+    else if key == b"id" { raw.id = val; }
+    else if key == b"kind" { raw.kind = val; }
+    else if key == b"progress" { raw.progress = val; }
+    else if key == b"app" { raw.app = val; }
+    else if key == b"title" { raw.title = val; }
+    else if key == b"msg" { raw.msg = val; }
+    raw
+}
+
+fn apply<'a>(raw: Raw<'a>, pair: &'a [u8]) -> Result<Raw<'a>, Error>
+    ensures { elim result [ Err e ↦ Err e | Ok r ↦ Ok (specs.view r) ] ≡ specs.apply (specs.view raw) pair.now }
+{
+    if let Some((k, v)) = field(pair, true)? {
+        return Ok(assign(raw, k, v));
+    }
+    Ok(raw)
+}
+
+/// Width counts bytes already visited in the unconsumed suffix.
+pub(crate) fn collect(body: &[u8]) -> Result<Raw<'_>, Error>
+    ensures { elim result [ Err e ↦ Err e | Ok r ↦ Ok (specs.view r) ] ≡ specs.collect body.now }
+{
+    let mut raw = Raw { state: b"", id: b"", kind: b"", progress: b"", app: b"", title: b"", msg: b"" };
+    let mut rest = body;
+    let mut width = 0usize;
+    for &b in body {
+        if b == b':' {
+            let (pair, tail) = rest.split_at(width);
+            raw = apply(raw, pair)?;
+            rest = tail.split_at(1).1;
+            width = 0;
+        } else {
+            width += 1;
+        }
+    }
+    apply(raw, rest)
+}
