@@ -1,3 +1,5 @@
+from Rattle.core.specs.Text.Str use is_utf8
+from Rattle.osc7501.types use Report as MakeReport, Title, Message as BadMessage
 from std.Path use ap, ◌∙◌
 use Rattle.osc7501.specs as s
 use Rattle.osc7501.specs.Base64 as b64
@@ -216,3 +218,57 @@ collect_report r h =
         wire.prepend (tok.state r.state) (wire.extras (s.slots r)) (s.state_clean r.state),
         wire.split_extras (s.slots r) (s.separated_fields r h), append-nil,
         add_state (tok.state r.state) (state_value r.state).0, pairs _ _ (good r h))
+
+-- Native strings are UTF-8. The text fields additionally exclude C0, DEL and C1.
+abbrev Utf8 : Bytes → Type 0
+Utf8 xs = is_utf8 xs ≡ true
+
+abbrev Text : Bytes → Type 0
+Text xs = Utf8 xs × (s.line false xs ≡ true)
+
+abbrev pub Printable : Report → Type 0
+Printable r = s.admissible r × s.present Utf8 r.id × s.present Utf8 r.app ×
+    s.present Text r.title × s.present Text r.msg
+
+identifier : (v : s.Field) → s.present (λ xs. s.valid xs ≡ true) v →
+    s.present Utf8 v → s.identifier (bytes v) ≡ Ok v
+identifier None _ _ = refl
+identifier (Some []) h _ = grind
+identifier (Some (b ∷ xs)) _ u = rw (u) (grind)
+
+text : (limit : ℕ) (e : model-Error) (v : s.Field) →
+    s.present (s.text_ok limit) v → s.present Text v →
+    s.optional_text (bytes (s.optional b64.padded v)) limit e ≡ Ok v
+text limit e None _ _ = refl
+text limit e (Some xs) h t =
+    rw (b64.bounded_roundtrip xs limit h.0, h.1, t.0, t.1, padded_length xs) (grind h.2)
+
+app : (v : s.Field) → s.present (λ xs. s.valid_app xs ≡ true) v → s.present Utf8 v →
+    cond (s.valid_app (bytes v)) (s.utf8 (bytes v)) None ≡ v
+app None _ _ = refl
+app (Some xs) h u = rw (h, u)
+
+kind : (st : State) (v : Option Kind) → s.present (λ _. tok.allows_kind st ≡ true) v →
+    s.read_kind st (Some (bytes (s.optional tok.kind v))) ≡ v
+kind st None _ = grind
+kind st (Some k) h = s.kind_field st (Some k) h
+
+progress : (st : State) (v : Option ℕ) →
+    s.present (λ n. (tok.allows_progress st ≡ true) × (n ≤ 100)) v →
+    s.read_progress st (Some (bytes (s.optional s.printed v))) ≡ v
+progress st None _ = grind
+progress st (Some n) h = s.progress_field st (Some n) h
+
+not_clear : (st : State) → tok.same (tok.state st) [ 99, 108, 101, 97, 114 ] ≡ false
+not_clear Idle = refl
+not_clear Working = refl
+not_clear Done = refl
+not_clear Blocked = refl
+not_clear Error = refl
+
+pub report : (r : Report) → Printable r →
+    s.decode_report (s.serialize [] (s.fields r)) ≡ Ok (MakeReport r)
+report r h =
+    rw (collect_report r h.0, identifier r.id h.0.0 h.1, text 192 Title r.title h.0.4 h.3,
+        text 2048 BadMessage r.msg h.0.5 h.4, not_clear r.state, tok.state_roundtrip r.state,
+        app r.app h.0.1 h.2, kind r.state r.kind h.0.2, progress r.state r.progress h.0.3)
