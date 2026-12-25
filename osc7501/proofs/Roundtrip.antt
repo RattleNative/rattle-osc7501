@@ -1,0 +1,105 @@
+use Rattle.osc7501.specs as s
+use Rattle.osc7501.specs.Base64 as b64
+use Rattle.osc7501.specs.Tokens as tok
+from Rattle.osc7501.types use model-Report as Report, model-State as State, Idle, Working, Done, Blocked, Error, model-Kind as Kind, Permission, Question, Auth
+from RattleGenerated.Prelude use Some, None, Option, leb, ltb, cond, ◌≤◌, ◌&&◌, ⊤
+use Rattle.osc7501.specs.Wire as wire
+from Rattle.osc7501.specs use Raw, apply, scan_pairs
+from Rattle.osc7501.types use model-Error
+from RattleGenerated.Prelude use Bool, Result, Ok, Err, List, ℕ, [], ◌∷◌, ◌++◌, ◌≡◌, eqb, true, false, refl, length, take, drop, ◌+◌
+from std.List use append_assoc, append-nil
+from native.List use length-append
+
+abbrev Bytes : Type 0
+Bytes = List ℕ
+
+abbrev fold : Result Raw model-Error → List Bytes → Result Raw model-Error
+fold (Err e) _ = Err e
+fold (Ok r) [] = Ok r
+fold (Ok r) (p ∷ ps) = fold (apply r p) ps
+
+take_front : (xs ys : Bytes) → take (length xs) (xs ++ ys) ≡ xs
+take_front [] ys = refl
+take_front (x ∷ xs) ys = rw (take_front xs ys)
+
+drop_front : (xs ys : Bytes) → drop (length xs) (xs ++ ys) ≡ ys
+drop_front [] ys = refl
+drop_front (x ∷ xs) ys = drop_front xs ys
+
+fold_nil : (r : Result Raw model-Error) → fold r [] ≡ r
+fold_nil (Err e) = refl
+fold_nil (Ok r) = refl
+
+abbrev walk : Bytes → Bytes → Result Raw model-Error → Result Raw model-Error
+walk xs pre (Ok r) = scan_pairs xs (pre ++ xs) (length pre) r
+walk xs pre (Err e) = Err e
+
+abbrev push : Result Raw model-Error → Bytes → Result Raw model-Error
+push (Ok r) p = apply r p
+push (Err e) p = Err e
+
+walk_colon : (b : ℕ) (xs pre : Bytes) (r : Raw) → eqb b 58 ≡ true →
+    walk (b ∷ xs) pre (Ok r) ≡ walk xs [] (apply r pre)
+walk_colon b xs pre r h = rw (h, take_front pre (b ∷ xs), drop_front pre (b ∷ xs)) (grind)
+
+walk_byte : (b : ℕ) (xs pre : Bytes) (r : Raw) → eqb b 58 ≡ false →
+    walk (b ∷ xs) pre (Ok r) ≡ walk xs (pre ++ [ b ]) (Ok r)
+walk_byte b xs pre r h = rw (h, length-append pre [ b ], append_assoc pre [ b ] xs)
+
+cases : {P : Type 0} → (b : Bool) → (b ≡ true → P) → (b ≡ false → P) → P
+cases true fun_t _ = fun_t refl
+cases false _ fun_f = fun_f refl
+
+more : (r : Result Raw model-Error) (p : Bytes) (ps : List Bytes) →
+    fold r (p ∷ ps) ≡ fold (push r p) ps
+more (Err e) p ps = refl
+more (Ok r) p ps = refl
+
+-- The byte loop computes the same fields as splitting the list on ':'.
+pub walk_pieces : (xs pre : Bytes) (r : Result Raw model-Error) →
+    walk xs pre r ≡ fold (push r (pre ++ (wire.pieces xs).0)) (wire.pieces xs).1
+walk_pieces xs pre (Err e) = refl
+walk_pieces [] pre (Ok r) = rw (append-nil, fold_nil)
+walk_pieces (b ∷ xs) pre (Ok r) =
+    cases (eqb b 58)
+    (λ h. rw (walk_colon b xs pre r h, h, append-nil, more) (walk_pieces xs [] (apply r pre)))
+    (λ h. rw (walk_byte b xs pre r h, h, walk_pieces xs (pre ++ [ b ]) (Ok r), append_assoc))
+
+-- A canonical value survives horizontal trimming and framing checks.
+abbrev Value : Bytes → Type 0
+Value xs = s.value_bytes xs ≡ true
+
+right : (xs : Bytes) → Value xs → s.right_trim xs ≡ xs
+right [] _ = refl
+right (b ∷ xs) h = rw (right xs (grind)) (grind)
+
+trim : (xs : Bytes) → Value xs → s.trim xs ≡ xs
+trim [] _ = refl
+trim (b ∷ xs) h = rw (show_space b xs h) (right (b ∷ xs) h)
+    where
+    show_space : (n : ℕ) (bs : Bytes) → Value (n ∷ bs) → s.space n ≡ false
+    show_space n bs p = grind
+
+path_value : (xs : Bytes) (d w : ℕ) → s.path d w xs ≡ true → Value xs
+path_value [] _ _ _ = refl
+path_value (b ∷ xs) d w h =
+    rw (path_value xs (cond (eqb b 47) (d + 1) d) (cond (eqb b 47) 0 (w + 1)) (grind)) (grind)
+
+app_value : (xs : Bytes) → s.segment xs ≡ true → Value xs
+app_value [] _ = refl
+app_value (b ∷ xs) h = rw (app_value xs (grind)) (grind)
+
+symbol_tail : (n : ℕ) (xs : Bytes) → s.value_bytes (b64.symbol n ∷ xs) ≡ s.value_bytes xs
+symbol_tail n xs = grind
+
+padded_value : (xs : Bytes) → Value (b64.padded xs)
+padded_value [] = refl
+padded_value (a ∷ []) = rw (symbol_tail, symbol_tail)
+padded_value (a ∷ b ∷ []) = rw (symbol_tail, symbol_tail, symbol_tail)
+padded_value (a ∷ b ∷ c ∷ xs) = rw (symbol_tail, symbol_tail, symbol_tail, symbol_tail, padded_value xs)
+
+padded_length : (xs : Bytes) → length (b64.padded xs) ≡ s.padded_size (length xs)
+padded_length [] = refl
+padded_length (a ∷ []) = refl
+padded_length (a ∷ b ∷ []) = refl
+padded_length (a ∷ b ∷ c ∷ xs) = rw (padded_length xs) (grind)
