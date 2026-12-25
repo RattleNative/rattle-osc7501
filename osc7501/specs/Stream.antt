@@ -1,5 +1,5 @@
-from Rattle.osc7501.types use framing-Action as Action, Wait, Start, Reset, Pass, Keep, Bell, Stop
-from RattleGenerated.Prelude use not, eqb, true, false, ◌||◌, ◌≤◌, ⊤
+from Rattle.osc7501.types use framing-Action as Action, Wait, Start, Reset, Pass, Keep, Bell, Stop, model-Terminator as Terminator, Bel, St
+from RattleGenerated.Prelude use not, eqb, true, false, ◌||◌, ◌≤◌, ⊤, Option, Some, None, take, ltb
 from std.List use append_assoc
 from RattleGenerated.Prelude use Bool, ◌&&◌, List, [], cond, leb, ℕ, ◌++◌, ◌+◌, ◌∷◌, ◌≡◌, refl
 
@@ -74,3 +74,65 @@ frame_chunks s xs ys = chunks transition s xs ys
 abbrev pub releases : Action → ℕ → Type 0
 releases (Pass k _) n = k ≤ n
 releases _ _ = ⊤
+
+abbrev pub header : List ℕ
+header = [ 27, 93, 55, 53, 48, 49, 59 ]
+
+abbrev pub eof : ℕ → List ℕ
+eof n = cond (ltb n 7) (take n header) []
+
+-- Completed bodies remain available until the adapter decodes the sequence.
+abbrev pub buffered : Action → List ℕ → ℕ → List ℕ
+buffered Start _ _ = []
+buffered Reset _ _ = []
+buffered (Pass _ _) _ _ = []
+buffered Keep xs b = xs ++ [ b ]
+buffered _ xs _ = xs
+
+abbrev pub passed : Action → ℕ → List ℕ
+passed (Pass n current) b = eof n ++ cond current [ b ] []
+passed _ _ = []
+
+abbrev pub terminator : Action → Option Terminator
+terminator Bell = Some Bel
+terminator Stop = Some St
+terminator _ = None
+
+-- A raw event carries either a passthrough byte or a complete frame with
+-- its wire length before reset. Adjacent passthrough runs are normalized.
+abbrev pub Raw : Type 0
+Raw = Option Terminator × List ℕ × ℕ
+
+abbrev pub raw_bytes : List ℕ → List Raw
+raw_bytes [] = []
+raw_bytes (b ∷ tail) = (None, [ b ], 0) ∷ raw_bytes tail
+
+pub coalesce : (xs ys : List ℕ) →
+    raw_bytes (xs ++ ys) ≡ raw_bytes xs ++ raw_bytes ys
+coalesce [] ys = refl
+coalesce (b ∷ xs) ys = rw (coalesce xs ys)
+
+abbrev pub Machine : Type 0
+Machine = ℕ × Bool × Bool × ℕ × List ℕ
+
+abbrev pub event : Machine → ℕ → Machine × List Raw
+event s b =
+    let t = step s.0 s.1 s.2 s.3 b in
+    let buf = buffered t.4 s.4 b in
+    elim (terminator t.4) [
+        None ↦ ((t.0, t.1, t.2, t.3, buf), raw_bytes (passed t.4 b))
+        | Some end ↦ ((0, false, false, 0, []), [ (Some end, buf, s.3) ])
+    ]
+
+abbrev pub finish_trace : Machine → List ℕ → List Raw
+finish_trace s xs = let r = run event s xs in r.1 ++ raw_bytes (eof r.0.0)
+
+pub event_chunks : (s : Machine) (xs ys : List ℕ) →
+    let left = run event s xs in let right = run event left.0 ys in
+    run event s (xs ++ ys) ≡ (right.0, left.1 ++ right.1)
+event_chunks s xs ys = chunks event s xs ys
+
+pub finish_chunks : (s : Machine) (xs ys : List ℕ) →
+    let left = run event s xs in
+    finish_trace s (xs ++ ys) ≡ left.1 ++ finish_trace left.0 ys
+finish_chunks s xs ys = rw (event_chunks s xs ys, append_assoc)

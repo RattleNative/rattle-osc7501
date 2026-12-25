@@ -54,3 +54,38 @@ pub(crate) fn step(n: usize, opaque: bool, escape: bool, len: usize, b: u8)
     let (matched, opaque, action) = prefix(start, b);
     (matched, opaque, false, 0, action)
 }
+
+use crate::{PREFIX, Terminator};
+
+/// Release only an incomplete prefix. An unterminated frame is discarded.
+#[total]
+pub(crate) fn finish(matched: usize) -> Vec<u8>
+    ensures { result ≡ specs.stream.eof matched }
+{
+    let mut bytes = Vec::new();
+    if matched < PREFIX.len() {
+        bytes.extend_from_slice(&PREFIX[..matched]);
+    }
+    bytes
+}
+
+#[total]
+pub(crate) fn buffer(body: &mut Vec<u8>, bytes: &mut Vec<u8>, action: Action, b: u8) -> Option<Terminator>
+    ensures body_bytes { body.new ≡ specs.stream.buffered action body.old b }
+    ensures passthrough { bytes.new ≡ bytes.old ++ specs.stream.passed action b }
+    ensures ending { result ≡ specs.stream.terminator action }
+{
+    match action {
+        Action::Wait => {}
+        Action::Start | Action::Reset => body.clear(),
+        Action::Pass(n, current) => {
+            body.clear();
+            if n < PREFIX.len() { bytes.extend_from_slice(&PREFIX[..n]); }
+            if current { bytes.push(b); }
+        }
+        Action::Keep => body.push(b),
+        Action::Bell => return Some(Terminator::Bel),
+        Action::Stop => return Some(Terminator::St),
+    }
+    None
+}

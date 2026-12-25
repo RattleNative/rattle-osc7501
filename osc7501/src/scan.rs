@@ -1,5 +1,5 @@
 //! Incremental scanner for seven-bit OSC framing in mixed output.
-use crate::{Direction, Error, Message, PREFIX, Terminator, decode_body};
+use crate::{Direction, Error, Message, Terminator, decode_body, framing};
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Output {
@@ -68,42 +68,22 @@ impl Scanner {
     // Chunk boundaries only flush passthrough bytes. All protocol state
     // changes happen here, once per byte, in input order.
     fn step(&mut self, b: u8, events: &mut Vec<Output>, bytes: &mut Vec<u8>) {
-        use crate::framing::{Action, step};
         let (matched, opaque, escape, len, action) =
-            step(self.matched, self.opaque, self.escape, self.wire_len, b);
+            framing::step(self.matched, self.opaque, self.escape, self.wire_len, b);
         self.matched = matched;
         self.opaque = opaque;
         self.escape = escape;
-        match action {
-            Action::Wait => {}
-            // A failed ST can restart prefix matching with its pending ESC.
-            Action::Start | Action::Reset => self.body.clear(),
-            Action::Pass(count, pass) => {
-                self.body.clear();
-                bytes.extend_from_slice(&PREFIX[..count]);
-                if pass {
-                    bytes.push(b);
-                }
-            }
-            Action::Keep => self.body.push(b),
-            Action::Bell => {
-                flush(events, bytes);
-                events.push(self.complete(Terminator::Bel));
-            }
-            Action::Stop => {
-                flush(events, bytes);
-                events.push(self.complete(Terminator::St));
-            }
+        if let Some(end) = framing::buffer(&mut self.body, bytes, action, b) {
+            flush(events, bytes);
+            // complete() checks the length before the transition resets it.
+            events.push(self.complete(end));
         }
         self.wire_len = len;
     }
 
     /// At EOF, release a partial prefix and discard an incomplete OSC 7501.
     pub fn finish(&mut self) -> Vec<u8> {
-        let mut bytes = Vec::new();
-        if self.matched < PREFIX.len() {
-            bytes.extend_from_slice(&PREFIX[..self.matched]);
-        }
+        let bytes = framing::finish(self.matched);
         self.reset();
         bytes
     }

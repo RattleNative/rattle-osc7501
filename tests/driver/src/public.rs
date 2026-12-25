@@ -17,6 +17,7 @@ fn reject(store: &mut Store, report: Report, error: Error) {
 pub fn check() {
     feature_detection();
     report_chunks();
+    prefix_eof();
     report_fields();
     optional_fields();
     assert_eq!(
@@ -198,6 +199,21 @@ fn optional_fields() {
         for end in [Terminator::Bel, Terminator::St] {
             let wire = encode(&message, end).unwrap();
             assert_eq!(decode(&wire, Direction::ToTerminal), Ok((message.clone(), end)));
+        }
+    }
+}
+
+fn prefix_eof() {
+    use osc7501::{PREFIX, Scanner};
+
+    for matched in 0..=PREFIX.len() {
+        for split in 0..=matched {
+            let mut scanner = Scanner::new(Direction::ToTerminal);
+            assert!(scanner.feed(&PREFIX[..split]).is_empty());
+            assert!(scanner.feed(&PREFIX[split..matched]).is_empty());
+            let expected = if matched == PREFIX.len() { &PREFIX[..0] } else { &PREFIX[..matched] };
+            assert_eq!(scanner.finish().as_slice(), expected);
+            assert!(scanner.finish().is_empty());
         }
     }
 }
