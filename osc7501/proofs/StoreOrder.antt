@@ -40,20 +40,23 @@ remove_index : (xs : List Row) (r : Row) →
 remove_index [] r = refl
 remove_index (x ∷ xs) r = grind (remove_index xs r)
 
--- Only a new key at capacity evicts the oldest record.
-abbrev pub survivors : List Row → ℕ → Row → List Row
-survivors xs cap r = elim (position xs r) [
-    None ↦ cond (eqb (length xs) cap) (drop 1 xs) xs
-    | Some _ ↦ erase xs r ]
-
-pub update_order : (xs : List Row) (cap : ℕ) (r : Row) →
-    s.updated xs cap (s.location xs r) r ≡ survivors xs cap r ++ [ r ]
-update_order xs cap r = grind (offset xs r 0, remove_index xs r)
-
-
 abbrev absent : List ℕ → List Row → Bool
 absent k [] = true
 absent k (x ∷ xs) = not (s.store.same s.subtree (key x) k) && absent k xs
+
+miss : (xs : List Row) (r : Row) →
+    absent (key r) xs ≡ elim (position xs r) [ None ↦ true | Some _ ↦ false ]
+miss [] r = refl
+miss (x ∷ xs) r = grind (miss xs r)
+
+-- Only a new key at capacity evicts the oldest record.
+abbrev pub survivors : List Row → ℕ → Row → List Row
+survivors xs cap r = cond (absent (key r) xs && eqb (length xs) cap)
+    (drop 1 xs) (erase xs r)
+
+pub update_order : (xs : List Row) (cap : ℕ) (r : Row) →
+    s.updated xs cap (s.location xs r) r ≡ survivors xs cap r ++ [ r ]
+update_order xs cap r = grind (offset xs r 0, remove_index xs r, miss xs r)
 
 abbrev pub unique : List Row → Bool
 unique [] = true
@@ -108,7 +111,7 @@ oldest (x ∷ xs) r u a = append_unique xs r (grind) (grind)
 pub update_unique : (xs : List Row) (cap : ℕ) (r : Row) → unique xs ≡ true →
     unique (s.updated xs cap (s.location xs r) r) ≡ true
 update_unique xs cap r u = rw (update_order xs cap r)
-    (grind (remove_index xs r, append_unique (erase xs r) r (clean xs r u).0 (clean xs r u).1,
+    (grind (miss xs r, remove_index xs r, append_unique (erase xs r) r (clean xs r u).0 (clean xs r u).1,
         oldest (erase xs r) r (clean xs r u).0 (clean xs r u).1))
 
 absent_keep : (p : Row → Bool) (k : List ℕ) (xs : List Row) →
@@ -146,3 +149,33 @@ preserve t (inr (inr flag) ∷ rest) h = preserve (record t { drop_idle = flag }
 pub store_unique : (cap : ℕ) (ops : List Operation) →
     unique (run (s.initial cap) ops).rows ≡ true
 store_unique cap ops = preserve (s.initial cap) ops refl
+
+-- Replay the same accepted reports using key removal instead of array indices.
+abbrev ordered_change : Table → Msg → Table
+ordered_change t (Report r) = record t { rows = survivors t.rows t.capacity r ++ [ r ] }
+ordered_change t m = s.change t m
+
+change_order : (t : Table) (m : Msg) → s.change t m ≡ ordered_change t m
+change_order t (Report r) = rw (update_order t.rows t.capacity r)
+change_order t (Clear _) = refl
+change_order t Query = refl
+change_order t (Reply _) = refl
+
+abbrev ordered_step : Table → Msg → Table
+ordered_step t m = elim (s.apply_error t m) [ None ↦ ordered_change t m | Some _ ↦ t ]
+
+step_order : (t : Table) (m : Msg) → s.advance t m ≡ ordered_step t m
+step_order t m = grind (change_order t m)
+
+abbrev pub replay : Table → List Operation → Table
+replay t [] = t
+replay t (inl m ∷ rest) = replay (ordered_step t m) rest
+replay t (inr (inl e) ∷ rest) = replay (s.lifetime t e) rest
+replay t (inr (inr flag) ∷ rest) = replay (record t { drop_idle = flag }) rest
+
+pub store_order : (t : Table) (ops : List Operation) → run t ops ≡ replay t ops
+store_order t [] = refl
+store_order t (inl m ∷ rest) = rw (store_order (s.advance t m) rest, step_order t m)
+store_order t (inr (inl e) ∷ rest) = store_order (s.lifetime t e) rest
+store_order t (inr (inr flag) ∷ rest) = store_order (record t { drop_idle = flag }) rest
+
