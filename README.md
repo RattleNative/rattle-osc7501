@@ -81,15 +81,15 @@ Send `Event::Prompt` or `Event::ProcessExit` to drop working and blocked records
 
 ## Verification and tests
 
-The native library sets `#![total]`. Rattle checks termination and panic freedom under its execution assumptions. Only test functions opt out. See the [verification report](docs/VERIFICATION.md) for the evidence from contracts through the native executable and the [v0.9.0 report](https://github.com/RattleNative/rattle-osc7501/blob/v0.9.0/docs/VERIFICATION.md) for the previous release.
+The native library sets `#![total]`. Rattle checks termination and panic freedom under its execution assumptions. Only test functions opt out. See the [verification report](docs/VERIFICATION.md) for the evidence from contracts through the native executable and the [v0.10.0 report](https://github.com/RattleNative/rattle-osc7501/blob/v0.10.0/docs/VERIFICATION.md) for the latest release.
 
 | Evidence | What it covers |
 |---|---|
-| Implementation contracts | Paths, apps, progress, state and kind tokens, Base64 loops, report serialization, framing, scanner buffering and record operations |
-| Model theorems | Bounded, padded Base64 round trips, canonical BEL and ST report frames and chunk equivalence of normalized raw events through EOF |
+| Implementation contracts | Paths, apps, progress, state and kind tokens, Base64 loops, UTF-8, report encoding, public decoding in both directions, framing, scanner buffering and record operations |
+| Model theorems | Bounded, padded Base64 round trips, public report round trips with BEL and ST and chunk equivalence of normalized raw events through EOF |
 | Runtime tests | Whole wire frames, UTF-8, malformed inputs, scanner event assembly, EOF and Wasm integration |
 
-The canonical frame theorem uses a model decoder. Equivalence to the full public parser remains unproved. The Wasm compatibility build removes Rattle annotations.
+On this branch, [`encode_decode`](osc7501/proofs/Roundtrip.antt) proves that encoding a printable report succeeds and decoding the resulting frame with `Direction::ToTerminal` returns the original report and terminator. The theorem covers reports. Clears, queries and replies have decoder contracts and runtime round-trip tests. The Wasm compatibility build removes Rattle annotations.
 
 The [native workflow](.github/workflows/native.yml) checks Rattle contracts and AnTT theorems, runs public API tests, verifies that deliberate errors are rejected, and smoke-tests the optimized [benchmark](bench/src/main.rs). Use Bash, Python 3.9+, and the bootstrapped compiler. Set `BAZEL` to override the executable. The tested Bazel version is 9.3.1.
 
