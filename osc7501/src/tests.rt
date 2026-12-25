@@ -700,3 +700,23 @@ fn probe_wire_bytes() {
     assert_eq!(crate::feature_probe(Terminator::Bel), b"\x1b]7501;?\x07\x1b[c".to_vec());
     assert_eq!(crate::feature_probe(Terminator::St), b"\x1b]7501;?\x1b\\\x1b[c".to_vec());
 }
+
+#[test]
+#[partial]
+fn trait_defaults_match_public_behavior() {
+    assert_eq!(Capabilities::default(), Capabilities {
+        states: vec![State::Idle, State::Working, State::Done, State::Blocked, State::Error],
+        kinds: vec![Kind::Permission, Kind::Question, Kind::Auth],
+    });
+    let mut store = Store::default();
+    assert!(store.records().is_empty());
+    assert!(!store.drop_idle);
+    for i in 0..257usize {
+        let mut report = Report::new(State::Done);
+        report.id = Some(i.to_string());
+        store.apply(Message::Report(report)).unwrap();
+    }
+    assert_eq!(store.records().len(), 256);
+    assert_eq!(store.records()[0].id.as_deref(), Some("1"));
+    assert_eq!(store.records()[255].id.as_deref(), Some("256"));
+}
