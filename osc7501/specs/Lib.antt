@@ -531,5 +531,5 @@ encode_report r end =
 abbrev pub encoding : Msg → Terminator → Result wire.Bytes model-Error → Type 0
 encoding (MakeReport r) end result = result ≡ encode_report r end
 encoding (Clear _) _ _ = ⊤
-encoding Query _ _ = ⊤
+encoding Query end result = result ≡ Ok (framed [ 63 ] end)
 encoding (Reply _) _ _ = ⊤

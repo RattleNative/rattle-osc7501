@@ -120,6 +120,9 @@ pub fn check() {
 fn feature_detection() {
     for end in [Terminator::St, Terminator::Bel] {
         let mut query = encode(&Message::Query, end).unwrap();
+        assert_eq!(decode(&query, Direction::ToTerminal), Ok((Message::Query, end)));
+        assert_eq!(decode(&query, Direction::ToProgram),
+            Ok((Message::Reply(Capabilities::default()), end)));
         query.extend_from_slice(b"\x1b[c");
         assert_eq!(osc7501::feature_probe(end), query);
         let reply = Message::Reply(Capabilities::default());

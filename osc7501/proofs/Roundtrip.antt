@@ -1,3 +1,4 @@
+from Rattle.osc7501.types use Query, Clear, Reply, ToProgram, model-Capabilities as Caps
 from RattleGenerated.Prelude use not, ◌||◌
 from Prim.Native.Nat use zero, suc
 from std.Path use sym, subst
@@ -379,3 +380,14 @@ pub encode_decode : (r : Report) (end : Terminator) → Printable r →
 encode_decode r end h =
     rw (validated r h, fits_frame (s.serialize [] (s.fields r)) end (body_bound r h.0))
         (refl, public_roundtrip r end h)
+
+-- A query is sent to a terminal. A bare '?' sent back is a default reply.
+pub query_roundtrip : (end : Terminator) →
+    s.decode (s.framed [ 63 ] end) ToTerminal ≡ Ok (Query, end)
+query_roundtrip Bel = refl
+query_roundtrip St = refl
+
+pub default_reply : (end : Terminator) →
+    s.decode (s.framed [ 63 ] end) ToProgram ≡ Ok (Reply s.defaults, end)
+default_reply Bel = refl
+default_reply St = refl
