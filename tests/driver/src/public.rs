@@ -42,6 +42,14 @@ pub fn check() {
     assert_eq!(store.get(None), Some(&root));
     assert_eq!(store.effective_app(Some("a/b")), Some("test"));
     assert_eq!(store.effective_app(Some("a//b")), None);
+    assert_eq!(store.get(Some("")), None);
+    let mut keyed = Store::default();
+    let mut child = Report::new(State::Working);
+    child.id = Some("a".to_string());
+    keyed.apply(Message::Report(child.clone())).unwrap();
+    assert_eq!(keyed.get(Some("a")), Some(&child));
+    assert_eq!(keyed.get(Some("a/b")), None);
+    assert_eq!(keyed.get(None), None);
     reject(
         &mut store,
         Report {
