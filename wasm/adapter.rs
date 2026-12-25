@@ -160,3 +160,7 @@ pub extern "C" fn feed() -> *const u8 {
         Ok(Value::Array(events.collect()))
     })
 }
+
+#[cfg(test)]
+#[path = "adapter_tests.rs"]
+mod tests;

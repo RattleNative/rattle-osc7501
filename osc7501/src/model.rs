@@ -1,7 +1,7 @@
 //! Owned reports can outlive the input buffer. None addresses the root.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(
-    target_arch = "wasm32",
+    any(target_arch = "wasm32", all(test, feature = "bridge-tests")),
     derive(serde::Serialize, serde::Deserialize),
     serde(rename_all = "lowercase", deny_unknown_fields)
 )]
@@ -15,7 +15,7 @@ pub enum State {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(
-    target_arch = "wasm32",
+    any(target_arch = "wasm32", all(test, feature = "bridge-tests")),
     derive(serde::Serialize, serde::Deserialize),
     serde(rename_all = "lowercase", deny_unknown_fields)
 )]
@@ -27,7 +27,7 @@ pub enum Kind {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(
-    target_arch = "wasm32",
+    any(target_arch = "wasm32", all(test, feature = "bridge-tests")),
     derive(serde::Serialize, serde::Deserialize),
     serde(rename_all = "lowercase", deny_unknown_fields)
 )]
@@ -57,7 +57,7 @@ impl Report {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(
-    target_arch = "wasm32",
+    any(target_arch = "wasm32", all(test, feature = "bridge-tests")),
     derive(serde::Serialize, serde::Deserialize),
     serde(rename_all = "lowercase", deny_unknown_fields)
 )]
@@ -68,7 +68,7 @@ pub struct Capabilities {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(
-    target_arch = "wasm32",
+    any(target_arch = "wasm32", all(test, feature = "bridge-tests")),
     derive(serde::Serialize, serde::Deserialize),
     serde(rename_all = "lowercase", deny_unknown_fields)
 )]
@@ -81,7 +81,7 @@ pub enum Message {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(
-    target_arch = "wasm32",
+    any(target_arch = "wasm32", all(test, feature = "bridge-tests")),
     derive(serde::Serialize, serde::Deserialize),
     serde(rename_all = "lowercase", deny_unknown_fields)
 )]
