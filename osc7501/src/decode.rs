@@ -18,7 +18,7 @@ fn field(pair: &[u8], is_report: bool) -> Result<Option<(&[u8], &[u8])>, Error> 
     if k.len() > 16 {
         return Err(Error::Limit);
     }
-    if k.is_empty() || !k.iter().all(|b| b.is_ascii_lowercase()) {
+    if k.is_empty() || !crate::parser::key(k) {
         return Ok(None);
     }
     if is_report {
@@ -30,10 +30,7 @@ fn field(pair: &[u8], is_report: bool) -> Result<Option<(&[u8], &[u8])>, Error> 
             _ => {}
         }
     }
-    if !v
-        .iter()
-        .all(|b| b.is_ascii_alphanumeric() || b"_.,+/=-".contains(b))
-    {
+    if !crate::parser::value(v) {
         return Ok(None);
     }
     Ok(Some((k, v)))
@@ -125,7 +122,7 @@ pub fn decode_body(body: &[u8], end: Terminator, direction: Direction) -> Result
     if body.len() > end.max_body() {
         return Err(Error::Limit);
     }
-    if body.iter().any(|b| matches!(*b, 7 | 24 | 26 | 27)) {
+    if !crate::parser::intact(body) {
         return Err(Error::Framing);
     }
     let feature = trim(body.split(|b| *b == b':').next().unwrap_or_default()) == b"?";

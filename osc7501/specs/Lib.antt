@@ -335,3 +335,16 @@ pub frame_roundtrip : (r : Report) (end : Terminator) → admissible r →
     parse_frame (framed (serialize [] (fields r)) end) ≡ Some (r, end)
 frame_roundtrip r end h =
     rw (unframe_correct (serialize [] (fields r)) end, body_roundtrip r h)
+
+-- Field syntax is shared by reports and replies. Empty keys are handled separately.
+abbrev pub lowercase : List ℕ → Bool
+lowercase [] = true
+lowercase (b ∷ xs) = leb 97 b && leb b 122 && lowercase xs
+
+abbrev pub value_bytes : List ℕ → Bool
+value_bytes [] = true
+value_bytes (b ∷ xs) = (allowed b || eqb b 44 || eqb b 47 || eqb b 61) && value_bytes xs
+
+abbrev pub intact : List ℕ → Bool
+intact [] = true
+intact (b ∷ xs) = cond (eqb b 7 || eqb b 24 || eqb b 26 || eqb b 27) false (intact xs)

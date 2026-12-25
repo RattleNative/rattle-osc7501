@@ -1,0 +1,27 @@
+//! Byte-level decisions used by both report and capability decoding.
+pub(crate) fn key(input: &[u8]) -> bool
+    ensures { result ≡ specs.lowercase input.now }
+{
+    for &b in input {
+        if b < b'a' || b > b'z' { return false; }
+    }
+    true
+}
+
+pub(crate) fn value(input: &[u8]) -> bool
+    ensures { result ≡ specs.value_bytes input.now }
+{
+    for &b in input {
+        if !crate::allowed(b) && b != b',' && b != b'/' && b != b'=' { return false; }
+    }
+    true
+}
+
+pub(crate) fn intact(input: &[u8]) -> bool
+    ensures { result ≡ specs.intact input.now }
+{
+    for &b in input {
+        if b == 7 || b == 24 || b == 26 || b == 27 { return false; }
+    }
+    true
+}

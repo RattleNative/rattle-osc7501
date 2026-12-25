@@ -10,6 +10,7 @@ mod decode;
 mod encode;
 mod framing;
 mod model;
+mod parser;
 mod records;
 mod scan;
 mod store;

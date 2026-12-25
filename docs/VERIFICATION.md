@@ -27,7 +27,7 @@ Run `./check.sh` with the compiler and Bazel described in the [native workflow](
 
 ## Proof boundary
 
-The [crate root](../osc7501/src/lib.rt) sets `#![total]`. This makes termination and panic freedom the defaults under the [pinned language reference](https://github.com/relationalproof/rattle/blob/5584ef617bb750a2ec46247d2822e75f1314264c/rattle/docs/REFERENCE.md). Only the 24 unit tests use `#[partial]` so that failed assertions can report errors. The trimming loops use the remaining slice length as a decreasing measure.
+The [crate root](../osc7501/src/lib.rt) sets `#![total]`. This makes termination and panic freedom the defaults under the [pinned language reference](https://github.com/relationalproof/rattle/blob/5584ef617bb750a2ec46247d2822e75f1314264c/rattle/docs/REFERENCE.md). Only unit tests use `#[partial]` so that failed assertions can report errors. The trimming loops use the remaining slice length as a decreasing measure.
 
 Totality does not guarantee successful allocation, sufficient stack or functional correctness. The store contracts describe returned results. Rattle is a [research preview](https://github.com/anthropics/rattle#security-considerations). The JavaScript adapter and host application fall outside the native proof.
 
@@ -48,7 +48,7 @@ This evidence concerns one native build. It does not establish that every API ha
 
 ## Runtime checks
 
-- The native suite runs 24 unit tests and the public API tests in [tests/driver](../tests/driver/src/public.rs). The driver splits UTF-8 reports at every byte boundary for both terminators and all three Base64 tail lengths. It checks 4,080 combinations of state, kind, progress and terminator and all 16 presence masks for ID, app, title and message. Invalid typed updates must leave the store unchanged.
+- The native suite runs unit tests and the public API tests in [tests/driver](../tests/driver/src/public.rs). The driver splits UTF-8 reports at every byte boundary for both terminators and all three Base64 tail lengths. It checks 4,080 combinations of state, kind, progress and terminator and all 16 presence masks for ID, app, title and message. Invalid typed updates must leave the store unchanged.
 - [Conformance](../tests/conformance.py) exercises all 145 parser, 21 scanner, and 19 store cases from the [pinned fixtures](../tests/fixtures/README.md). The suite also checks text boundaries, malformed UTF-8, control characters, and 3,600 store operations against a separate Python model.
 - [Stream mutations](../tests/driver/src/fuzz.rs) compare whole-buffer, byte-at-a-time, and pseudorandom chunks in both directions. They normalize adjacent passthrough runs, check EOF, and exercise both terminators. An expanded reply can exceed the frame limit when defaults become explicit.
 - [Wasm tests](../tests/wasm.mjs) run the same 185 vectors against the compiled module along with input validation, instance isolation, byte preservation across internal windows, and memory growth. The optional direct Rattle field build has [separate grammar checks](../tests/fields.mjs).

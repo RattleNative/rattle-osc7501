@@ -437,3 +437,16 @@ fn unpadded_groups()
     }
     assert_eq!(recover(b"AAAAB", 0), None);
 }
+
+#[test]
+#[partial]
+fn decoder_byte_classes()
+{
+    for b in 0..=255u8 {
+        let input = [b'a', b, b'z'];
+        assert_eq!(crate::parser::key(&input), b.is_ascii_lowercase());
+        assert_eq!(crate::parser::value(&input),
+            b.is_ascii_alphanumeric() || b"_.,+/=-".contains(&b));
+        assert_eq!(crate::parser::intact(&input), !matches!(b, 7 | 24 | 26 | 27));
+    }
+}

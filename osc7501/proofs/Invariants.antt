@@ -1,8 +1,8 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.osc7501.crate.given use wire-trim-given, base64-strip-given, base64-recover-given, base64-append-given, valid_app-given, valid_id-given, percent-given, in_subtree-given, records-locate-given, records-ended-given, records-clear-given, records-resolve-given
-from Rattle.osc7501.specs use left_trim, right_trim, trim, segment, valid_app as app_name, path, valid, decimal, percent as percentage, subtree, matches_path
+from Rattle.osc7501.crate.given use parser-key-given, parser-value-given, parser-intact-given, wire-trim-given, base64-strip-given, base64-recover-given, base64-append-given, valid_app-given, valid_id-given, percent-given, in_subtree-given, records-locate-given, records-ended-given, records-clear-given, records-resolve-given
+from Rattle.osc7501.specs use left_trim, intact, value_bytes, lowercase, right_trim, trim, segment, valid_app as app_name, path, valid, decimal, percent as percentage, subtree, matches_path
 from Rattle.osc7501.specs.Base64 use padded, prefix, recover, strip
 from Rattle.osc7501.specs.Store use address, find, keep, survives, resolve
 from RattleGenerated.Prelude use ◌≡◌, ◌≤◌, length, ◌+◌, ◌++◌, not, None, Some
@@ -82,4 +82,19 @@ wire-trim = record {
     loop-left-measure = λ now. length now.left;
     loop-right = λ now. right_trim now.right.now ≡ trim now.input.now;
     loop-right-measure = λ now. length now.right;
+}
+
+abbrev pub parser-key {𝓁} : parser-key-given {𝓁, _}
+parser-key = record {
+    loop-b = λ now. lowercase now.b-iterator ≡ lowercase now.input.now;
+}
+
+abbrev pub parser-value {𝓁} : parser-value-given {𝓁, _}
+parser-value = record {
+    loop-b = λ now. value_bytes now.b-iterator ≡ value_bytes now.input.now;
+}
+
+abbrev pub parser-intact {𝓁} : parser-intact-given {𝓁, _}
+parser-intact = record {
+    loop-b = λ now. intact now.b-iterator ≡ intact now.input.now;
 }
