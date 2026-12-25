@@ -119,7 +119,7 @@ The test suite includes all 185 [termstate vectors](tests/fixtures/README.md), g
 
 The [Bazel consumer](tests/consumer.py) checks that a separate module can build and run the status example from a source archive. It uses a temporary registry. [Registry PR #151](https://github.com/papaonlegs/rattle-registry/pull/151) records the independent v0.11.0 rebuild.
 
-For upgrades, test the public Rattle API and the [JavaScript API](wasm/README.md) against your application. Keep the JavaScript adapter and Wasm binary from the same revision. CI [rebuilds v0.11.0 and v0.12.0 consumers](docs/VERIFICATION.md#previous-release-consumers) against the current public APIs. See the [1.0 readiness checklist](docs/STABILITY.md) for remaining compatibility decisions.
+For upgrades, test the public Rattle API and the [JavaScript API](wasm/README.md) against your application. Keep the JavaScript adapter and Wasm binary from the same revision. CI [rebuilds v0.11.0 and v0.12.0 consumers](docs/VERIFICATION.md#previous-release-consumers) against the current public APIs. See the [1.0 compatibility policy](docs/STABILITY.md) for versioning rules and remaining release checks.
 
 ## Full WebAssembly API
 
