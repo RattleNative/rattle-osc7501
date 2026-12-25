@@ -1,3 +1,4 @@
+from Rattle.osc7501.types use store-Store as Table, store-Event as Event, Prompt, ProcessExit, Reset, SoftReset
 from Rattle.osc7501.types use framing-Action
 from Rattle.osc7501.types use scan-Scanner as Scanner, model-Output as Output, Bytes as PassBytes, Sequence
 from Rattle.osc7501.types use Kind as BadKind, Progress, App
@@ -635,3 +636,26 @@ location rows r = store.find subtree rows (store.address r.id) 0
 
 abbrev pub put_error : List Report → ℕ → Report → Option model-Error
 put_error rows cap r = replace_error rows cap (location rows r) r
+
+abbrev pub initial : ℕ → Table
+initial cap = record { rows = []; drop_idle = false;
+    capacity = cond (ltb cap 64) 64 (cond (ltb 256 cap) 256 cap) }
+
+abbrev pub lifetime : Table → Event → Table
+lifetime s Reset = record s { rows = [] }
+lifetime s SoftReset = s
+lifetime s _ = record s { rows = store.keep (λ r. store.survives s.drop_idle r.state) s.rows }
+
+abbrev pub apply_error : Table → Msg → Option model-Error
+apply_error s (MakeReport r) = put_error s.rows s.capacity r
+apply_error s (Clear id) = cond (bad_id id) (Some Id) None
+apply_error s _ = None
+
+abbrev pub change : Table → Msg → Table
+change s (MakeReport r) = record s { rows = updated s.rows s.capacity (location s.rows r) r }
+change s (Clear id) = record s { rows =
+    store.keep (λ r. not (subtree (store.address r.id) (store.address id))) s.rows }
+change s _ = s
+
+abbrev pub advance : Table → Msg → Table
+advance s msg = elim (apply_error s msg) [ None ↦ change s msg | Some _ ↦ s ]

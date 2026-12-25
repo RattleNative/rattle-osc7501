@@ -623,3 +623,35 @@ fn normalized_mixed_stream_for_every_pair_of_cuts()
         }
     }
 }
+
+#[test]
+#[partial]
+fn store_pipeline_is_independent_of_chunk_boundaries()
+{
+    let input = b"a\x1b]7501;state=done:id=a\x07b\x1b]7501;state=idle:id=a/b\x1b\\\x1b]7501;state=done:id=ab\x07\x1b]7501;state=clear:id=a:msg=A\x07\x1b]7501;state=clear:id=a\x07\x1b]7501;?\x07";
+    for cut in 0..=input.len() {
+        let mut scanner = Scanner::new(Direction::ToTerminal);
+        let mut store = Store::new(0);
+        let mut failures = 0;
+        for chunk in [&input[..cut], &input[cut..]] {
+            for event in scanner.feed(chunk) {
+                match event {
+                    Output::Sequence(Ok(msg), _) => store.apply(msg).unwrap(),
+                    Output::Sequence(Err(e), _) => {
+                        failures += 1;
+                        assert_eq!(e, Error::Message);
+                        assert_eq!(store.records().len(), 3);
+                    }
+                    Output::Bytes(_) => {}
+                }
+            }
+        }
+        assert_eq!(failures, 1);
+        assert_eq!(store.records().len(), 1);
+        assert_eq!(store.get(Some("ab")).unwrap().state, State::Done);
+        store.event(Event::Prompt);
+        assert_eq!(store.records().len(), 1);
+        store.event(Event::Reset);
+        assert!(store.records().is_empty());
+    }
+}

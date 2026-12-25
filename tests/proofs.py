@@ -31,11 +31,11 @@ def reject(path, old, new, diagnostic):
 
 
 if __name__ == "__main__":
-    constructor = "    pub fn new(capacity: usize) -> Self {"
+    constructor = "    pub fn new(state: State) -> Self {"
     for invalid in ("loop {}", "panic!()"):
-        reject("src/store.rs", constructor,
-               constructor + "\n        if capacity == 11 { " + invalid + " }",
-               "`store-impl-Store-new` has goals")
+        reject("src/model.rs", constructor,
+               constructor + "\n        if state == State::Done { " + invalid + " }",
+               "`model-impl-Report-new` has goals")
     reject("src/parser.rt", "b == sep", "b != sep", "`parser-first` has goals")
     reject("src/parser.rt", "k.len() > 16", "k.len() > 17", "`parser-field` has goals")
     reject("src/parser.rt", "raw.msg = val", "raw.title = val", "`parser-assign` has goals")

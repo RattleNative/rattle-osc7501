@@ -10,6 +10,7 @@ pub enum Event {
     SoftReset,
 }
 
+#[derive(Drop)]
 pub struct Store {
     rows: Vec<Report>,
     capacity: usize,
@@ -23,7 +24,9 @@ impl Default for Store {
 }
 
 impl Store {
-    pub fn new(capacity: usize) -> Self {
+    pub fn new(capacity: usize) -> Self
+        ensures { result ≡ specs.initial capacity }
+    {
         Self {
             rows: Vec::new(),
             capacity: capacity.clamp(64, 256),
@@ -32,7 +35,9 @@ impl Store {
     }
 
     /// Records in update order. Reading does not affect eviction.
-    pub fn records(&self) -> &[Report] {
+    pub fn records(&self) -> &[Report]
+        ensures { result.now ≡ self.now.rows }
+    {
         &self.rows
     }
 
@@ -51,7 +56,11 @@ impl Store {
     }
 
     /// Validate before mutating, including for manually constructed messages.
-    pub fn apply(&mut self, msg: Message) -> Result<(), Error> {
+    pub fn apply(&mut self, msg: Message) -> Result<(), Error>
+        ensures error { elim result [ Ok _ ↦ None | Err e ↦ Some e ] ≡ specs.apply_error self.old msg }
+        ensures state { self.new ≡ specs.advance self.old msg }
+        ensures bound { length self.old.rows ≤ self.old.capacity → length self.new.rows ≤ self.new.capacity }
+    {
         match msg {
             Message::Report(r) => {
                 crate::records::put(&mut self.rows, self.capacity, r)?;
@@ -66,7 +75,10 @@ impl Store {
         Ok(())
     }
 
-    pub fn event(&mut self, event: Event) {
+    pub fn event(&mut self, event: Event)
+        ensures state { self.new ≡ specs.lifetime self.old event }
+        ensures bound { length self.new.rows ≤ length self.old.rows }
+    {
         match event {
             Event::Reset => self.rows.clear(),
             Event::SoftReset => {}
