@@ -74,3 +74,21 @@ fn msg(out: &mut Vec<u8>, r: &Report)
         text::append(out, s.as_bytes());
     }
 }
+
+/// Ignore horizontal whitespace at field boundaries only.
+#[total]
+pub(crate) fn trim(input: &[u8]) -> &[u8]
+    ensures { result.now ≡ specs.trim input.now }
+{
+    let mut left = input;
+    while let Some((&b, rest)) = left.split_first() {
+        if b != b' ' && b != b'\t' { break; }
+        left = rest;
+    }
+    let mut right = left;
+    while let Some((&b, rest)) = right.split_last() {
+        if b != b' ' && b != b'\t' { return right; }
+        right = rest;
+    }
+    right
+}

@@ -179,3 +179,28 @@ serialize start w = (((((((start ++ [ 115, 116, 97, 116, 101, 61 ]) ++ w.0)
     ++ suffix [ 97, 112, 112 ] w.4)
     ++ suffix [ 116, 105, 116, 108, 101 ] w.5)
     ++ suffix [ 109, 115, 103 ] w.6
+
+abbrev pub space : ℕ → Bool
+space b = eqb b 32 || eqb b 9
+
+abbrev pub left_trim : List ℕ → List ℕ
+left_trim [] = []
+left_trim (b ∷ xs) = cond (space b) (left_trim xs) (b ∷ xs)
+
+abbrev pub right_trim : List ℕ → List ℕ
+right_trim [] = []
+right_trim (b ∷ xs) =
+    let rest = right_trim xs in cond (space b && eqb (length rest) 0) [] (b ∷ rest)
+
+abbrev pub trim : List ℕ → List ℕ
+trim xs = right_trim (left_trim xs)
+
+pub trim_space : (xs : List ℕ) (b : ℕ) → space b ≡ true →
+    right_trim (xs ++ [ b ]) ≡ right_trim xs
+trim_space [] b h = grind
+trim_space (x ∷ xs) b h = rw (trim_space xs b h)
+
+pub trim_keep : (xs : List ℕ) (b : ℕ) → space b ≡ false →
+    right_trim (xs ++ [ b ]) ≡ xs ++ [ b ]
+trim_keep [] b h = grind
+trim_keep (x ∷ xs) b h = rw (trim_keep xs b h) (grind)

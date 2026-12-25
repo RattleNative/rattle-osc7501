@@ -1,5 +1,6 @@
 //! Apply size checks to every occurrence before resolving repeated keys.
 use crate::model::*;
+use crate::wire::trim;
 use crate::{percent, text, valid_app, valid_id};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -8,15 +9,6 @@ pub enum Direction {
     ToProgram,
 }
 
-fn trim(mut s: &[u8]) -> &[u8] {
-    while matches!(s.first(), Some(b' ' | b'\t')) {
-        s = &s[1..];
-    }
-    while matches!(s.last(), Some(b' ' | b'\t')) {
-        s = &s[..s.len() - 1];
-    }
-    s
-}
 
 fn field(pair: &[u8], is_report: bool) -> Result<Option<(&[u8], &[u8])>, Error> {
     let Some(eq) = pair.iter().position(|b| *b == b'=') else {

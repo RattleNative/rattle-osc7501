@@ -1,8 +1,8 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.osc7501.crate.given use base64-strip-given, base64-recover-given, base64-append-given, valid_app-given, valid_id-given, percent-given, in_subtree-given, records-locate-given, records-ended-given, records-clear-given, records-resolve-given
-from Rattle.osc7501.specs use segment, valid_app as app_name, path, valid, decimal, percent as percentage, subtree, matches_path
+from Rattle.osc7501.crate.given use wire-trim-given, base64-strip-given, base64-recover-given, base64-append-given, valid_app-given, valid_id-given, percent-given, in_subtree-given, records-locate-given, records-ended-given, records-clear-given, records-resolve-given
+from Rattle.osc7501.specs use left_trim, right_trim, trim, segment, valid_app as app_name, path, valid, decimal, percent as percentage, subtree, matches_path
 from Rattle.osc7501.specs.Base64 use padded, prefix, recover, strip
 from Rattle.osc7501.specs.Store use address, find, keep, survives, resolve
 from RattleGenerated.Prelude use ◌≡◌, ◌≤◌, length, ◌+◌, ◌++◌, not, None, Some
@@ -74,4 +74,12 @@ abbrev pub base64-strip {𝓁} : base64-strip-given {𝓁, _}
 base64-strip = record {
     loop-rest = λ now. strip now.rest.now ≡ strip now.input.now;
     loop-rest-measure = λ now. length now.rest;
+}
+
+abbrev pub wire-trim {𝓁} : wire-trim-given {𝓁, _}
+wire-trim = record {
+    loop-left = λ now. left_trim now.left.now ≡ left_trim now.input.now;
+    loop-left-measure = λ now. length now.left;
+    loop-right = λ now. right_trim now.right.now ≡ trim now.input.now;
+    loop-right-measure = λ now. length now.right;
 }

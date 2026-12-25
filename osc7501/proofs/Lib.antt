@@ -4,6 +4,7 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 from Rattle.core.specs.Lemmas.Auto use auto
 from std.List use append-nil, append_assoc
 
+from Rattle.osc7501.specs use trim_space, trim_keep
 from Rattle.osc7501.specs.Base64 use strip_pad, strip_symbol
 
-pub ruleset default_tactic = (auto, append-nil, append_assoc, strip_pad, strip_symbol)
+pub ruleset default_tactic = (auto, append-nil, append_assoc, strip_pad, strip_symbol, trim_space, trim_keep)

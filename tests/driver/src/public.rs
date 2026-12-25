@@ -20,6 +20,10 @@ pub fn check() {
     report_fields();
     optional_fields();
     assert_eq!(
+        decode(b"\x1b]7501; \tstate\t = done \t: \t = \t\x07", Direction::ToTerminal),
+        Ok((Message::Report(Report::new(State::Done)), Terminator::Bel))
+    );
+    assert_eq!(
         decode(b"\x1b]7501;state=done:msg=====\x07", Direction::ToTerminal),
         Err(Error::Message)
     );
