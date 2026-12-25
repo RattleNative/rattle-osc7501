@@ -20,9 +20,12 @@ jobs:
       fail-fast: false
       matrix:
         suite: [verify, consumer]
+        include:
+          - suite: rebuild
+            runner: ubuntu-22.04
     env:
       BAZEL_JOBS: 1
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner || 'ubuntu-24.04' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
@@ -67,8 +70,12 @@ jobs:
         if: matrix.suite == 'verify'
         working-directory: protocol
         run: tests/previous.sh
+      - name: Rebuild the native example on a separate runner
+        if: matrix.suite == 'rebuild'
+        working-directory: protocol
+        run: ../rattle/rattle/build/bazel build --jobs="$BAZEL_JOBS" //examples/status
       - name: Check native proof and executable evidence
-        if: matrix.suite == 'verify'
+        if: matrix.suite != 'consumer'
         working-directory: protocol
         run: |
           python3 tests/test_evidence.py
@@ -83,9 +90,9 @@ jobs:
         working-directory: protocol
         run: bench/run.sh 1000
       - uses: actions/upload-artifact@v6
-        if: matrix.suite == 'verify'
+        if: matrix.suite != 'consumer'
         with:
-          name: native-${{ github.sha }}
+          name: ${{ matrix.suite == 'verify' && 'native' || 'rebuild' }}-${{ github.sha }}
           path: protocol/build/native-evidence.zip
           if-no-files-found: error
       - name: Run the status example from the source archive via Bzlmod
@@ -96,3 +103,21 @@ jobs:
           python3 tests/consumer.py "build/source/$REVISION/"*.tar.gz
         env:
           REVISION: ${{ github.ref_type == 'tag' && github.ref_name || 'HEAD' }}
+
+  reproduce:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: '*-${{ github.sha }}'
+          path: build/comparison
+      - name: Compare native evidence from Ubuntu 24.04 and 22.04
+        run: |
+          python3 tests/native_evidence.py --compare \
+            "build/comparison/native-$GITHUB_SHA/native-evidence.zip" \
+            "build/comparison/rebuild-$GITHUB_SHA/native-evidence.zip" >> "$GITHUB_STEP_SUMMARY"
