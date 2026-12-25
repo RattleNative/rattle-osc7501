@@ -40,6 +40,7 @@ remove_index : (xs : List Row) (r : Row) →
 remove_index [] r = refl
 remove_index (x ∷ xs) r = grind (remove_index xs r)
 
+-- A key is absent when no row has its exact address, including the root.
 abbrev absent : List ℕ → List Row → Bool
 absent k [] = true
 absent k (x ∷ xs) = not (s.store.same s.subtree (key x) k) && absent k xs
@@ -178,4 +179,3 @@ store_order t [] = refl
 store_order t (inl m ∷ rest) = rw (store_order (s.advance t m) rest, step_order t m)
 store_order t (inr (inl e) ∷ rest) = store_order (s.lifetime t e) rest
 store_order t (inr (inr flag) ∷ rest) = store_order (record t { drop_idle = flag }) rest
-
