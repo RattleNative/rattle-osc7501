@@ -13,7 +13,10 @@ pub struct Scanner {
     opaque: bool,
 }
 
-fn flush(events: &mut Vec<Output>, bytes: &mut Vec<u8>) {
+fn flush(events: &mut Vec<Output>, bytes: &mut Vec<u8>)
+    ensures { specs.normalize events.new ≡ specs.normalize events.old ++ specs.octets bytes.old }
+    ensures empty { bytes.new ≡ [] }
+{
     if !bytes.is_empty() {
         events.push(Output::Bytes(std::mem::take(bytes)));
     }
@@ -59,7 +62,11 @@ impl Scanner {
     }
 
     /// Pass through unrelated bytes. Adjacent byte runs may span calls.
-    pub fn feed(&mut self, chunk: &[u8]) -> Vec<Output> {
+    pub fn feed(&mut self, chunk: &[u8]) -> Vec<Output>
+        ensures state { specs.machine self.new ≡ (specs.feed self.old chunk.now).0 }
+        ensures direction { self.new.direction ≡ self.old.direction }
+        ensures trace { specs.normalize result ≡ (specs.feed self.old chunk.now).1 }
+    {
         let mut events = Vec::new();
         let mut bytes = Vec::new();
         for &b in chunk {
@@ -71,7 +78,11 @@ impl Scanner {
 
     // Chunk boundaries only flush passthrough bytes. All protocol state
     // changes happen here, once per byte, in input order.
-    fn step(&mut self, b: u8, events: &mut Vec<Output>, bytes: &mut Vec<u8>) {
+    fn step(&mut self, b: u8, events: &mut Vec<Output>, bytes: &mut Vec<u8>)
+        ensures state { specs.machine self.new ≡ (specs.decoded_event self.old.direction (specs.machine self.old) b).0 }
+        ensures direction { self.new.direction ≡ self.old.direction }
+        ensures trace { specs.pending events.new bytes.new ≡ specs.pending events.old bytes.old ++ (specs.decoded_event self.old.direction (specs.machine self.old) b).1 }
+    {
         let (matched, opaque, escape, len, action) =
             framing::step(self.matched, self.opaque, self.escape, self.wire_len, b);
         self.matched = matched;
@@ -81,8 +92,9 @@ impl Scanner {
             flush(events, bytes);
             // complete() checks the length before the transition resets it.
             events.push(self.complete(end));
+        } else {
+            self.wire_len = len;
         }
-        self.wire_len = len;
     }
 
     /// At EOF, release a partial prefix and discard an incomplete OSC 7501.

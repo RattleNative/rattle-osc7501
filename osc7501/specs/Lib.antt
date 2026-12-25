@@ -583,3 +583,39 @@ start dir = record { direction = dir; matched = 0; opaque = false; escape = fals
 abbrev pub sequence : wire.Bytes → ℕ → Terminator → Direction → Output
 sequence body n end dir = Sequence
     (cond (ltb 4096 (n + 7 + length (tokens.ending end))) (Err Limit) (decode_body body end dir)) end
+
+-- Compare public events after splitting only passthrough runs into bytes.
+abbrev pub octets : wire.Bytes → List Output
+octets [] = []
+octets (b ∷ xs) = PassBytes [ b ] ∷ octets xs
+
+abbrev pub normalize : List Output → List Output
+normalize [] = []
+normalize (PassBytes xs ∷ rest) = octets xs ++ normalize rest
+normalize (Sequence m end ∷ rest) = Sequence m end ∷ normalize rest
+
+pub octets_append : (xs ys : wire.Bytes) → octets (xs ++ ys) ≡ octets xs ++ octets ys
+octets_append [] ys = refl
+octets_append (b ∷ xs) ys = rw (octets_append xs ys)
+
+pub normalize_append : (xs ys : List Output) →
+    normalize (xs ++ ys) ≡ normalize xs ++ normalize ys
+normalize_append [] ys = refl
+normalize_append (PassBytes bs ∷ xs) ys = rw (normalize_append xs ys, append_assoc)
+normalize_append (Sequence m end ∷ xs) ys = rw (normalize_append xs ys)
+
+abbrev pub decoded_event : Direction → stream.Machine → ℕ → stream.Machine × List Output
+decoded_event dir s b =
+    let t = stream.step s.0 s.1 s.2 s.3 b in
+    let buf = stream.buffered t.4 s.4 b in
+    let pass = octets (stream.passed t.4 b) in
+    elim (stream.terminator t.4) [
+        None ↦ ((t.0, t.1, t.2, t.3, buf), pass)
+      | Some end ↦ (machine (start dir), pass ++ [ sequence buf s.3 end dir ])
+    ]
+
+abbrev pub pending : List Output → wire.Bytes → List Output
+pending events bytes = normalize events ++ octets bytes
+
+abbrev pub feed : Scanner → wire.Bytes → stream.Machine × List Output
+feed s xs = stream.run (decoded_event s.direction) (machine s) xs

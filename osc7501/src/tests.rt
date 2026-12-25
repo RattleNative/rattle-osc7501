@@ -590,3 +590,36 @@ fn wire_budget_counts_ignored_controls_before_reset()
         }
     }
 }
+
+#[test]
+#[partial]
+fn normalized_mixed_stream_for_every_pair_of_cuts()
+{
+    let input = b"ab\x1b]7501;?\x07cd\x1b]7501;state=bad\x1b\\ef\x1b]7";
+    for i in 0..=input.len() {
+        for j in i..=input.len() {
+            let mut scanner = Scanner::new(Direction::ToTerminal);
+            let mut trace = Vec::new();
+            for part in [&input[..i], &input[i..j], &input[j..]] {
+                for event in scanner.feed(part) {
+                    match event {
+                        Output::Bytes(bytes) => {
+                            assert!(!bytes.is_empty());
+                            for b in bytes { trace.push(Output::Bytes(vec![b])); }
+                        }
+                        other => trace.push(other),
+                    }
+                }
+            }
+            assert_eq!(trace, vec![
+                Output::Bytes(vec![b'a']), Output::Bytes(vec![b'b']),
+                Output::Sequence(Ok(Message::Query), Terminator::Bel),
+                Output::Bytes(vec![b'c']), Output::Bytes(vec![b'd']),
+                Output::Sequence(Err(Error::State), Terminator::St),
+                Output::Bytes(vec![b'e']), Output::Bytes(vec![b'f']),
+            ]);
+            assert_eq!(scanner.finish(), b"\x1b]7".to_vec());
+            assert!(scanner.finish().is_empty());
+        }
+    }
+}

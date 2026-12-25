@@ -1,8 +1,8 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.osc7501.crate.given use encode-states-given, encode-kinds-given, caps-capabilities-given, caps-list-given, text-single_line-given, parser-collect-given, parser-first-given, parser-key-given, parser-value-given, parser-intact-given, wire-trim-given, base64-strip-given, base64-recover-given, base64-append-given, valid_app-given, valid_id-given, percent-given, in_subtree-given, records-locate-given, records-ended-given, records-clear-given, records-resolve-given
-from Rattle.osc7501.specs use words, cap_pairs, reply, cap_words, cap_list, line, scan_pairs, collect, view, first, left_trim, intact, value_bytes, lowercase, right_trim, trim, segment, valid_app as app_name, path, valid, decimal, percent as percentage, subtree, matches_path
+from Rattle.osc7501.crate.given use scan-impl-Scanner-feed-given, encode-states-given, encode-kinds-given, caps-capabilities-given, caps-list-given, text-single_line-given, parser-collect-given, parser-first-given, parser-key-given, parser-value-given, parser-intact-given, wire-trim-given, base64-strip-given, base64-recover-given, base64-append-given, valid_app-given, valid_id-given, percent-given, in_subtree-given, records-locate-given, records-ended-given, records-clear-given, records-resolve-given
+from Rattle.osc7501.specs use pending, feed, words, cap_pairs, reply, cap_words, cap_list, line, scan_pairs, collect, view, first, left_trim, intact, value_bytes, lowercase, right_trim, trim, segment, valid_app as app_name, path, valid, decimal, percent as percentage, subtree, matches_path
 from Rattle.osc7501.specs.Tokens use state, kind
 from Rattle.osc7501.specs.Base64 use padded, prefix, recover, strip
 from Rattle.osc7501.specs.Store use address, find, keep, survives, resolve
@@ -140,4 +140,14 @@ abbrev pub encode-kinds {𝓁} : encode-kinds-given {𝓁, _}
 encode-kinds = record {
     loop-item = λ now. now.out.old ++ words kind now.comma now.item-iterator ≡
         now.args.out.old ++ words kind false now.input.now;
+}
+
+abbrev pub scan-impl-Scanner-feed {𝓁} : scan-impl-Scanner-feed-given {𝓁, _}
+scan-impl-Scanner-feed = record {
+    loop-b = λ now.
+        let rest = feed now.self.old now.b-iterator in
+        let whole = feed now.args.self.old now.chunk.now in
+        (now.self.old.direction ≡ now.args.self.old.direction) ×
+        (rest.0 ≡ whole.0) ×
+        ((pending now.events now.bytes ++ rest.1) ≡ whole.1);
 }
