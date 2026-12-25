@@ -106,3 +106,9 @@ if __name__ == "__main__":
            "`store-impl-Store-effective_app` has goals")
     reject("proofs/StoreBounds.antt", "drop_idle = flag }) rest\n", "drop_idle = flag; capacity = 0 }) rest\n",
            "preserves cap (record t")
+    reject("proofs/StoreOrder.antt", "(drop 1 xs) (erase xs r)", "(drop 0 xs) (erase xs r)",
+           "update_order")
+    reject("proofs/StoreOrder.antt", "absent (key x) xs && unique xs",
+           "absent (key x) xs && not (unique xs)", "append_unique")
+    reject("proofs/StoreOrder.antt", "replay (ordered_step t m) rest", "replay t rest",
+           "store_order")
