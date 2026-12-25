@@ -100,3 +100,9 @@ if __name__ == "__main__":
            "`records-survives` has goals")
     reject("proofs/Events.antt", "drive dir out.0 (consume table out.1) more",
            "drive dir out.0 table more", "pipeline_chunks d st t xs")
+    reject("src/store.rt", "if same_id(&row.id, id)", "if !same_id(&row.id, id)",
+           "`store-impl-Store-get` has goals")
+    reject("src/store.rt", "if !crate::valid_id(path.as_bytes())", "if crate::valid_id(path.as_bytes())",
+           "`store-impl-Store-effective_app` has goals")
+    reject("proofs/StoreBounds.antt", "drop_idle = flag }) rest\n", "drop_idle = flag; capacity = 0 }) rest\n",
+           "preserves cap (record t")
