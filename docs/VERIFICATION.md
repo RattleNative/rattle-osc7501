@@ -1,6 +1,6 @@
 # Verification and testing
 
-This describes the current checkout. The [v0.9.0 report](https://github.com/RattleNative/rattle-osc7501/blob/v0.9.0/docs/VERIFICATION.md) records the narrower scope of the released source archive.
+This describes the current checkout. The [v0.9.0 report](https://github.com/RattleNative/rattle-osc7501/blob/v0.9.0/docs/VERIFICATION.md) records the scope of the previous release.
 
 ## What Rattle checks
 
@@ -12,26 +12,26 @@ Run `./check.sh` with the compiler and Bazel described in the [native workflow](
 | [Base64 blocks](../osc7501/src/base64.rt) | Symbol conversion, sextet bounds, rejection of invalid symbols, three-byte round trips and zero unused bits in short groups | Total functions and [block inverses](../osc7501/specs/Base64.antt) |
 | Base64 lists | Appending preserves the existing output. Decoding a padded encoding returns the input exactly when its byte length fits the limit. | Contracts on the encoder, padding removal, size calculation and decoder with [loop invariants](../osc7501/proofs/Invariants.antt) and the `bounded_roundtrip` theorem |
 | [Wire tokens](../osc7501/src/tokens.rt) | State and kind spellings round-trip. Only blocked reports allow kinds. Working and blocked reports allow progress. Each terminator leaves the exact body budget. | Total functions and [token specifications](../osc7501/specs/Tokens.antt) |
-| [Canonical fields](../osc7501/specs/Lib.antt) | `report_roundtrip` recovers the seven field values of every admissible report | Model over already identified fields. The wire-level syntax and UTF-8 adapter remain outside this theorem. |
+| [Canonical frames](../osc7501/specs/Lib.antt) | `frame_roundtrip` recovers every admissible report and its BEL or ST terminator from the serialized bytes | [Writer and unframer contracts](../osc7501/src/wire.rt), [model of field splitting and collection](../osc7501/specs/Wire.antt) and `report_roundtrip` |
 | Canonical report length | With up to 72 bytes of fixed syntax and bounded fields, the modeled padded output fits in 3,220 bytes | Arithmetic bound and an executable example using all maximum lengths. The fixed overhead comes from the wire grammar. |
 | [Record changes](../osc7501/src/records.rt) | Lookup by ID, exact replacement or oldest eviction on success, capacity bound, and unchanged rows on a returned error | Postconditions on the record operations using the [store model](../osc7501/specs/Store.antt) and [loop invariants](../osc7501/proofs/Invariants.antt) |
 | Clearing and lifetime | Exact surviving rows in order and nonincreasing length, including optional idle removal | Record filters called by the store |
 | App resolution | The longest matching ancestor path with an app wins, including the record itself and the root | Resolution over the current ordered rows |
-| [Streams](../osc7501/specs/Stream.antt) | Splitting input at any point preserves the final control state and ordered action trace. The wire counter saturates at 4,089. | `frame_chunks` uses the transition specified for [framing::step](../osc7501/src/framing.rt). |
+| [Streams](../osc7501/specs/Stream.antt) | Splitting input preserves the final state, buffered body and normalized raw event trace through EOF. The counter saturates at 4,089. | `frame_chunks`, `event_chunks`, `coalesce` and `finish_chunks` use the [scanner transition and buffer specifications](../osc7501/src/framing.rt). |
 
 ## How the models connect to the code
 
 - **Base64.** The [byte codec](../osc7501/src/base64.rt) implements `padded`, `strip`, `size`, `recover` and `decode`. Each loop decreases the length of the remaining slice. The [list theorems](../osc7501/specs/Base64.antt) connect those contracts for arbitrary finite byte lists, including both partial tails and insufficient output limits. [UTF-8 conversion and single-line checks](../osc7501/src/text.rs) have runtime tests.
-- **Reports.** The model represents a report as seven separate values with optional fields. Its hypotheses cover ID and app validity, state-dependent fields, percentages and nonempty bounded byte strings. The [writer](../osc7501/src/encode.rs) and [parser](../osc7501/src/decode.rs) use the verified field helpers. The theorem does not cover separators, key recognition, ignored or repeated fields, or framing.
-- **Scanner.** Each byte determines a new prefix position, opaque-string flag, escape flag, wire length and action. The model covers prefix overlap, cancellation, opaque strings and both terminators. The [scanner](../osc7501/src/scan.rs) executes the actions. Buffer writes, adjacent passthrough coalescing, decoded events and EOF have runtime tests.
+- **Reports.** The `admissible` predicate covers paths, app names, state-dependent fields, percentages and nonempty bounded byte strings. `body_roundtrip` proves that values cannot introduce a colon and that the model recognizes all seven keys without splitting Base64 padding. `frame_roundtrip` adds the OSC prefix and terminator. The [writer](../osc7501/src/encode.rs) calls the contracted frame encoder after validation. The [parser](../osc7501/src/decode.rs) uses the contracted unframer, whitespace trimming and field helpers. Its full behavior, including UTF-8, unknown keys, malformed input and repeated fields, has no equivalence proof to the canonical model.
+- **Scanner.** `framing::step` handles prefix overlap, cancellation, opaque strings and terminators. `buffer` specifies changes to retained and passthrough bytes. `finish` releases partial prefixes at EOF. Raw events describe individual passthrough bytes or complete bodies with wire lengths and terminators. The [public scanner](../osc7501/src/scan.rs) assembles runs and calls `decode_body`. The proof covers the normalized model. Tests exercise the actual assembly, message decoding and repeated EOF calls.
 
 ## Proof boundary
 
-The [crate root](../osc7501/src/lib.rt) sets `#![never_panics]` for the native library. Only test functions carry `panics_only_if { ⊤ }` so that failed assertions can report errors. The 30 functions marked `#[total]` also claim termination. A crate-wide termination claim would require additional proofs, including for the parser's trimming loops. See the [pinned language reference](https://github.com/relationalproof/rattle/blob/5584ef617bb750a2ec46247d2822e75f1314264c/rattle/docs/REFERENCE.md).
+The [crate root](../osc7501/src/lib.rt) sets `#![total]`. This makes termination and panic freedom the defaults under the [pinned language reference](https://github.com/relationalproof/rattle/blob/5584ef617bb750a2ec46247d2822e75f1314264c/rattle/docs/REFERENCE.md). Only the 24 unit tests use `#[partial]` so that failed assertions can report errors. The trimming loops use the remaining slice length as a decreasing measure.
 
-Panic freedom does not guarantee successful allocation, sufficient stack, protocol correctness or termination. The store contracts describe returned results. Rattle is a [research preview](https://github.com/anthropics/rattle#security-considerations). The JavaScript adapter and host application fall outside the native proof.
+Totality does not guarantee successful allocation, sufficient stack or functional correctness. The store contracts describe returned results. Rattle is a [research preview](https://github.com/anthropics/rattle#security-considerations). The JavaScript adapter and host application fall outside the native proof.
 
-After a successful build, run `python3 tests/proofs.py`. The suite makes 14 separate changes in temporary packages and requires a specific rejection for each. These include a panic in a Rust-dialect function, a swapped report field, incorrect Base64 output, a missed cancellation and a reversed idle policy. An unrelated compiler or build error fails the test.
+After a successful build, run `python3 tests/proofs.py`. The suite makes 19 separate changes in temporary packages and requires a specific rejection for each. These include a panic and an infinite loop in Rust-dialect code, incorrect field keys, broken framing, incorrect Base64 output, a missed cancellation and a reversed idle policy. An unrelated compiler or build error fails the test.
 
 ## How far the native proof reaches
 

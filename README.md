@@ -81,15 +81,15 @@ Send `Event::Prompt` or `Event::ProcessExit` to drop working and blocked records
 
 ## Verification and tests
 
-The native library sets `#![never_panics]`. Rattle checks this default under its execution assumptions. Only functions marked `#[total]` also claim termination. See the [verification report](docs/VERIFICATION.md) for the evidence from contracts through the native executable and the [v0.9.0 report](https://github.com/RattleNative/rattle-osc7501/blob/v0.9.0/docs/VERIFICATION.md) for the released archive.
+The native library sets `#![total]`. Rattle checks termination and panic freedom under its execution assumptions. Only test functions opt out. See the [verification report](docs/VERIFICATION.md) for the evidence from contracts through the native executable and the [v0.9.0 report](https://github.com/RattleNative/rattle-osc7501/blob/v0.9.0/docs/VERIFICATION.md) for the previous release.
 
 | Evidence | What it covers |
 |---|---|
-| Implementation contracts | Paths, apps, progress, state and kind tokens, terminators, Base64 loops, scanner transitions and record operations |
-| Model theorems | Bounded, padded Base64 round trips, canonical report field recovery and chunk equivalence of the scanner action trace |
+| Implementation contracts | Paths, apps, progress, state and kind tokens, Base64 loops, report serialization, framing, scanner buffering and record operations |
+| Model theorems | Bounded, padded Base64 round trips, canonical BEL and ST report frames and chunk equivalence of normalized raw events through EOF |
 | Runtime tests | Whole wire frames, UTF-8, malformed inputs, scanner event assembly, EOF and Wasm integration |
 
-The public parser and writer still lack an end-to-end functional proof over serialized frames. The Wasm compatibility build removes Rattle annotations.
+The canonical frame theorem uses a model decoder. Equivalence to the full public parser remains unproved. The Wasm compatibility build removes Rattle annotations.
 
 The [native workflow](.github/workflows/native.yml) checks Rattle contracts and AnTT theorems, runs public API tests, verifies that deliberate errors are rejected, and smoke-tests the optimized [benchmark](bench/src/main.rs). Use Bash, Python 3.9+, and the bootstrapped compiler. Set `BAZEL` to override the executable. The tested Bazel version is 9.3.1.
 
