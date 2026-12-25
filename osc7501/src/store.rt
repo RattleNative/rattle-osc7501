@@ -41,12 +41,19 @@ impl Store {
         &self.rows
     }
 
-    pub fn get(&self, id: Option<&str>) -> Option<&Report> {
-        self.rows.iter().find(|row| row.id.as_deref() == id)
+    pub fn get(&self, id: Option<&str>) -> Option<&Report>
+        ensures { (elim result [ None ↦ None | Some r ↦ Some r.now ]) ≡ specs.lookup self.now.rows (elim id [ None ↦ None | Some s ↦ Some s.now ]) }
+    {
+        for row in &self.rows {
+            if same_id(&row.id, id) { return Some(row); }
+        }
+        None
     }
 
     /// Look up the closest current app, even if some parents are missing.
-    pub fn effective_app(&self, id: Option<&str>) -> Option<&str> {
+    pub fn effective_app(&self, id: Option<&str>) -> Option<&str>
+        ensures { (elim result [ None ↦ None | Some app ↦ Some app.now ]) ≡ specs.effective self.now.rows (elim id [ None ↦ None | Some s ↦ Some s.now ]) }
+    {
         if let Some(path) = id {
             if !crate::valid_id(path.as_bytes()) {
                 return None;
@@ -86,5 +93,15 @@ impl Store {
                 self.rows = crate::records::ended(std::mem::take(&mut self.rows), self.drop_idle);
             }
         }
+    }
+}
+
+fn same_id(stored: &Option<String>, id: Option<&str>) -> bool
+    ensures { result ≡ specs.same_id stored.now (elim id [ None ↦ None | Some s ↦ Some s.now ]) }
+{
+    match (stored, id) {
+        (None, None) => true,
+        (Some(a), Some(b)) => a.as_bytes() == b.as_bytes(),
+        _ => false,
     }
 }

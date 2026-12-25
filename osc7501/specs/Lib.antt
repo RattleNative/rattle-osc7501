@@ -659,3 +659,16 @@ change s _ = s
 
 abbrev pub advance : Table → Msg → Table
 advance s msg = elim (apply_error s msg) [ None ↦ change s msg | Some _ ↦ s ]
+
+-- None is the root. An explicit empty string is a different lookup key.
+abbrev pub same_id : Field → Field → Bool
+same_id None None = true
+same_id (Some a) (Some b) = tokens.same a b
+same_id _ _ = false
+
+abbrev pub lookup : List Report → Field → Option Report
+lookup [] _ = None
+lookup (row ∷ rows) id = cond (same_id row.id id) (Some row) (lookup rows id)
+
+abbrev pub effective : List Report → Field → Field
+effective rows id = cond (bad_id id) None (store.resolve subtree rows (store.address id) 0 None)

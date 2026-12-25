@@ -655,3 +655,25 @@ fn store_pipeline_is_independent_of_chunk_boundaries()
         assert!(store.records().is_empty());
     }
 }
+
+#[test]
+#[partial]
+fn lookup_distinguishes_root_exact_keys_and_inherited_apps()
+{
+    let mut store = Store::default();
+    for body in ["state=done:app=root", "state=done:id=a:app=local", "state=idle:id=a/b", "state=done:id=ab"] {
+        store.apply(decode_body(body.as_bytes(), Terminator::St, Direction::ToTerminal).unwrap()).unwrap();
+    }
+    assert_eq!(store.get(None).unwrap().app.as_deref(), Some("root"));
+    assert!(store.get(Some("")).is_none());
+    assert!(store.effective_app(Some("")).is_none());
+    assert_eq!(store.get(Some("a/b")).unwrap().state, State::Idle);
+    assert!(store.get(Some("a/missing")).is_none());
+    assert_eq!(store.effective_app(Some("a/missing/job")), Some("local"));
+    assert_eq!(store.effective_app(Some("ab")), Some("root"));
+    assert_eq!(store.records()[1].id.as_deref(), Some("a"));
+    store.apply(Message::Clear(Some("a".to_string()))).unwrap();
+    assert!(store.get(Some("a/b")).is_none());
+    assert_eq!(store.effective_app(Some("a/b")), Some("root"));
+    assert!(store.get(Some("ab")).is_some());
+}
