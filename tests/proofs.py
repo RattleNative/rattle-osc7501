@@ -112,3 +112,7 @@ if __name__ == "__main__":
            "absent (key x) xs && not (unique xs)", "append_unique")
     reject("proofs/StoreOrder.antt", "replay (ordered_step t m) rest", "replay t rest",
            "store_order")
+    reject("src/encode.rt", "bytes.push(b'?')", "bytes.push(b'!')",
+           "`encode-feature_probe` has goals")
+    reject("src/encode.rt", r'b"\x1b[c"', r'b"\x1b[d"',
+           "`encode-feature_probe` has goals")

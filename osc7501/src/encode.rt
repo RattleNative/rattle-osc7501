@@ -139,7 +139,9 @@ pub fn encode(message: &Message, end: Terminator) -> Result<Vec<u8>, Error>
 
 /// Build a feature query followed by primary device attributes (DA1).
 /// The host owns the terminal, reply deadline, and unrelated input bytes.
-pub fn feature_probe(end: Terminator) -> Vec<u8> {
+pub fn feature_probe(end: Terminator) -> Vec<u8>
+    ensures { result ≡ specs.framed [ 63 ] end ++ [ 27, 91, 99 ] }
+{
     let mut bytes = PREFIX.to_vec();
     bytes.push(b'?');
     bytes.extend_from_slice(end.bytes());
