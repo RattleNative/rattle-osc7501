@@ -51,6 +51,17 @@ jobs:
         if: matrix.suite == 'verify'
         working-directory: protocol
         run: ./check.sh
+      - uses: actions/setup-node@v6
+        if: matrix.suite == 'verify'
+        with:
+          node-version: 24
+      - name: Compare native, Rust and Wasm traces
+        if: matrix.suite == 'verify'
+        working-directory: protocol
+        run: |
+          rustup target add wasm32-unknown-unknown
+          wasm/build.sh
+          tests/differential.sh
       - name: Check native proof and executable evidence
         if: matrix.suite == 'verify'
         working-directory: protocol
