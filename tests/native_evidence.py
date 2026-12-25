@@ -1,9 +1,12 @@
 """Check the native status verdict after check.sh, using the same Bazel configuration."""
+import argparse
 import hashlib
 import json
 import os
 from pathlib import Path
 import subprocess
+
+import evidence
 
 ROOT = Path(__file__).resolve().parents[1]
 BAZEL = os.getenv("BAZEL", "../rattle/rattle/build/bazel")
@@ -15,7 +18,15 @@ def require(condition, description):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--export", type=Path, help="save verified native artifacts to a ZIP")
+    mode.add_argument("--verify", type=Path, help="check a ZIP against HEAD without executing it")
+    options = parser.parse_args()
     os.chdir(ROOT)
+    if options.verify:
+        print(json.dumps(evidence.verify(options.verify, evidence.revision()), indent=2))
+        return
     graph = subprocess.check_output([
         BAZEL, "aquery", 'mnemonic("RattleVerdict", //examples/status)', "--output=jsonproto",
     ])
@@ -33,6 +44,9 @@ def main():
     require(image == path.with_suffix(".verdict").read_bytes(), "Published executable differs from verdict")
     require(image[:6] == b"\x7fELF\x02\x01" and image[18:20] == b"\x3e\x00", "Expected x86-64 ELF")
     require(subprocess.check_output([path]) == b"working: 40%\n", "Unexpected status example output")
+
+    if options.export:
+        evidence.export(options.export, BAZEL)
 
     print("### Native proof evidence")
     print()
