@@ -13,6 +13,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
+      - name: Compare public declarations with v0.12.0
+        run: tests/api/check.sh
       - name: Run the compatibility build with the matching LLVM tools
         run: |
           rustup component add llvm-tools-preview
