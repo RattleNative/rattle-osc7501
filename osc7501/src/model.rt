@@ -30,7 +30,9 @@ pub struct Report {
 }
 
 impl Report {
-    pub fn new(state: State) -> Self {
+    pub fn new(state: State) -> Self
+        ensures { result ≡ specs.new_report state }
+    {
         Self {
             state,
             id: None,

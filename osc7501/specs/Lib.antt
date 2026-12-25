@@ -476,6 +476,9 @@ abbrev pub cap_list : Caps → Bool → wire.Bytes → Caps
 cap_list c states xs = cap_words xs xs 0
     (cond states (record c { states = [] }) (record c { kinds = [] })) states
 
+abbrev pub new_report : State → Report
+new_report s = record { state = s; id = None; kind = None; progress = None; app = None; title = None; msg = None }
+
 abbrev pub defaults : Caps
 defaults = record { states = [ Idle, Working, Done, Blocked, Error ]; kinds = [ Permission, Question, Auth ] }
 

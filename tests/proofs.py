@@ -31,7 +31,11 @@ def reject(path, old, new, diagnostic):
 
 
 if __name__ == "__main__":
-    constructor = "    pub fn new(state: State) -> Self {"
+    reject("src/model.rt", "            state,", "            state: State::Idle,",
+           "`model-impl-Report-new` has goals")
+    reject("src/model.rt", "progress: None,", "progress: Some(0),",
+           "`model-impl-Report-new` has goals")
+    constructor = "        ensures { result ≡ specs.new_report state }\n    {"
     for invalid in ("loop {}", "panic!()"):
         reject("src/model.rt", constructor,
                constructor + "\n        if state == State::Done { " + invalid + " }",
