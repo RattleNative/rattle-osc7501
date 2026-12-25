@@ -1,0 +1,44 @@
+caps: impl Default for Capabilities { fn default () -> Self ; }
+decode: # [derive (Clone , Copy , Debug , PartialEq , Eq)] pub enum Direction { ToTerminal , ToProgram , }
+decode: fn decode (frame : & [u8] , direction : Direction) -> Result < (Message , Terminator) , Error >
+decode: fn decode_body (body : & [u8] , end : Terminator , direction : Direction) -> Result < Message , Error >
+encode: fn encode (message : & Message , end : Terminator) -> Result < Vec < u8 > , Error >
+encode: fn feature_probe (end : Terminator) -> Vec < u8 >
+lib: fn in_subtree (id : & [u8] , parent : & [u8]) -> bool
+lib: fn valid_id (id : & [u8]) -> bool
+lib: pub use decode :: { decode , decode_body , Direction }
+lib: pub use encode :: { encode , feature_probe }
+lib: pub use model :: { Capabilities , Error , Kind , Message , Report , State , Terminator , MAX_SEQUENCE , PREFIX }
+lib: pub use scan :: { Output , Scanner }
+lib: pub use store :: { Event , Store }
+model: # [derive (Clone , Copy , Debug , PartialEq , Eq)] pub enum Error { Limit , State , Id , App , Title , Message , Progress , Kind , Framing , }
+model: # [derive (Clone , Copy , Debug , PartialEq , Eq)] pub enum Kind { Permission , Question , Auth , }
+model: # [derive (Clone , Copy , Debug , PartialEq , Eq)] pub enum State { Idle , Working , Done , Blocked , Error , }
+model: # [derive (Clone , Copy , Debug , PartialEq , Eq)] pub enum Terminator { St , Bel , }
+model: # [derive (Clone , Debug , PartialEq , Eq)] pub enum Message { Report (Report) , Clear (Option < String >) , Query , Reply (Capabilities) , }
+model: # [derive (Clone , Debug , PartialEq , Eq)] pub struct Capabilities { pub states : Vec < State > , pub kinds : Vec < Kind > }
+model: # [derive (Clone , Debug , PartialEq , Eq)] pub struct Report { pub state : State , pub id : Option < String > , pub kind : Option < Kind > , pub progress : Option < u8 > , pub app : Option < String > , pub title : Option < String > , pub msg : Option < String > }
+model: # [derive (Debug , PartialEq , Eq)] pub enum Output { Bytes (Vec < u8 >) , Sequence (Result < Message , Error > , Terminator) , }
+model: impl Report { fn new (state : State) -> Self ; }
+model: pub const MAX_SEQUENCE : usize = 4096 ;
+model: pub const PREFIX : & [u8] = b"\x1b]7501;" ;
+scan: Scanner has private fields
+scan: impl Scanner { fn feed (& mut self , chunk : & [u8]) -> Vec < Output > ; }
+scan: impl Scanner { fn finish (& mut self) -> Vec < u8 > ; }
+scan: impl Scanner { fn new (direction : Direction) -> Self ; }
+scan: pub struct Scanner { }
+scan: pub use crate :: model :: Output
+store: # [derive (Clone , Copy , Debug , PartialEq , Eq)] pub enum Event { Prompt , ProcessExit , Reset , SoftReset , }
+store: Store has private fields
+store: impl Default for Store { fn default () -> Self ; }
+store: impl Store { fn apply (& mut self , msg : Message) -> Result < () , Error > ; }
+store: impl Store { fn effective_app (& self , id : Option < & str >) -> Option < & str > ; }
+store: impl Store { fn event (& mut self , event : Event) ; }
+store: impl Store { fn get (& self , id : Option < & str >) -> Option < & Report > ; }
+store: impl Store { fn new (capacity : usize) -> Self ; }
+store: impl Store { fn records (& self) -> & [Report] ; }
+store: pub struct Store { pub drop_idle : bool }
+tokens: impl Kind { fn name (self) -> & 'static str ; }
+tokens: impl State { fn name (self) -> & 'static str ; }
+tokens: impl Terminator { fn bytes (self) -> & 'static [u8] ; }
+tokens: impl Terminator { fn max_body (self) -> usize ; }
