@@ -35,6 +35,12 @@ Run `./check.sh` with the compiler and Bazel described in the [native workflow](
 - **Uniqueness and eviction.** In [StoreOrder.antt](../osc7501/proofs/StoreOrder.antt), `store_unique` starts with an empty store and proves that no address occurs twice after any finite history. `store_order` equates indexed updates with replay by key. A successful report removes its previous record, if any, and appends the replacement. A new address at capacity drops only the oldest record. Other records keep their relative order. Replay shares validation, clear and lifetime rules with the model. [Runtime tests](../tests/conformance.py) also check refresh, eviction, process exit and clear at capacities 64, 97 and 256.
 - **Store and pipeline.** [Store](../osc7501/src/store.rt) contracts cover initial capacity, record order, exact errors, atomic updates and lifetime events. The [pipeline theorem](../osc7501/proofs/Events.antt) covers any finite partition of the same input, including empty chunks. The modeled consumer applies each decoded success in order, ignores passthrough and continues on errors. It introduces no external lifetime events between chunks. Host scheduling, other error policies and terminal I/O remain outside the theorem.
 
+## Public contract check
+
+Before compiling, `./check.sh` runs [the source check](../tests/contracts.py) and its [regression tests](../tests/test_contracts.py). It looks for explicit `pub fn` declarations throughout `osc7501/src`, including inherent methods. Each needs a nonempty `ensures` clause. Explicit return types require a reference to `result`, and mutable receivers require `self.new`. The check also flags new Rust source files in this directory. Run `python3 tests/contracts.py` for a quick count and source locations on failure.
+
+This is a structural check for the syntax used here. It cannot judge the strength of a clause or resolve generated code, trait methods or re-exports. Rattle checks the actual obligations. Trait implementations inherit their contracts, so the unit suite separately exercises the defaults for `Capabilities` and `Store`.
+
 ## Proof boundary
 
 The [crate root](../osc7501/src/lib.rt) sets `#![total]`. This makes termination and panic freedom the defaults under the [pinned language reference](https://github.com/relationalproof/rattle/blob/5584ef617bb750a2ec46247d2822e75f1314264c/rattle/docs/REFERENCE.md). All production library modules use native Rattle. The [Wasm build script](../wasm/build.rs) adds Serde derives only to its generated Rust copy of the model. Only unit tests use the Rust dialect in this crate and opt out with `#[partial]` so that failed assertions can report errors. The trimming loops use the remaining slice length as a decreasing measure.
@@ -79,7 +85,17 @@ The [comparison](../tests/differential.mjs) runs 690 streams in both directions.
 
 ## Previous release consumers
 
-In a Git checkout with [v0.11.0](https://github.com/RattleNative/rattle-osc7501/commit/2a4da93afdfa53e3a0a642d3909666676b8ef88f) in its history, run `wasm/build.sh` and then [tests/previous.sh](../tests/previous.sh). The script extracts that commit’s driver, conformance tests, fixtures and JavaScript tests into a temporary directory. It builds the old native consumer with the current Bazel target and runs the old JavaScript tests with the current adapter and binary. A source archive alone lacks the Git history for this check. These tests cover the API calls and expectations exercised by those consumers. They make no binary compatibility guarantee across versions.
+In a Git checkout containing both [v0.11.0](https://github.com/RattleNative/rattle-osc7501/commit/2a4da93afdfa53e3a0a642d3909666676b8ef88f) and [v0.12.0](https://github.com/RattleNative/rattle-osc7501/commit/96e339d530b2c97121173906d82438321ec2924b), run `wasm/build.sh` and then [tests/previous.sh](../tests/previous.sh). The script extracts each commit’s driver, conformance tests, fixtures and JavaScript tests into a temporary directory. It builds the old native consumer with the current Bazel target and runs the old JavaScript tests with the current adapter and binary. A source archive alone lacks the Git history for this check. These tests cover the API calls and expectations exercised by those consumers. They make no binary compatibility guarantee across versions.
+
+## Cross-runner reproducibility
+
+The native workflow builds the status example on fresh x86-64 Ubuntu 24.04 and 22.04 runners. Both use the same source commit, Rattle checkout, compiler and Bazel. To repeat the comparison at the tested commit, download and unpack the two workflow artifacts into separate directories, keeping each inner ZIP intact.
+
+```sh
+python3 tests/native_evidence.py --compare native/native-evidence.zip rebuild/native-evidence.zip
+```
+
+The command verifies each bundle against HEAD, checks that toolchain identifiers match and compares SHA-256 for the library theorem, typing, bodies, linked status executable and its verdict. ZIP compression and timestamps can vary. This check covers the pinned build on two Linux images. Independent third-party reproduction, other architectures and Wasm builds require separate evidence.
 
 ## Coverage gates
 

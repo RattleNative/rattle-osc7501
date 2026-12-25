@@ -81,7 +81,7 @@ Send `Event::Prompt` or `Event::ProcessExit` to drop working and blocked records
 
 ## Verification and tests
 
-The native library sets `#![total]`. Rattle checks termination and panic freedom under its execution assumptions. Only test functions opt out. See the [verification report](docs/VERIFICATION.md) for the evidence from contracts through the native executable and the [v0.11.0 report](https://github.com/RattleNative/rattle-osc7501/blob/v0.11.0/docs/VERIFICATION.md) for the previous pre-release.
+CI checks [public function contracts](docs/VERIFICATION.md#public-contract-check) and compares [native build outputs](docs/VERIFICATION.md#cross-runner-reproducibility) across two Linux images. The native library sets `#![total]`. Rattle checks termination and panic freedom under its execution assumptions. Only test functions opt out. See the [verification report](docs/VERIFICATION.md) for the evidence from contracts through the native executable and the [v0.11.0 report](https://github.com/RattleNative/rattle-osc7501/blob/v0.11.0/docs/VERIFICATION.md) for the previous pre-release.
 
 | Evidence | What it covers |
 |---|---|
@@ -107,7 +107,7 @@ The test suite includes all 185 [termstate vectors](tests/fixtures/README.md), g
 
 The [Bazel consumer](tests/consumer.py) checks that a separate module can build and run the status example from a source archive. It uses a temporary registry. Public registry availability and independent review are tracked in [issue #1](https://github.com/RattleNative/rattle-osc7501/issues/1).
 
-For upgrades, test the public Rattle API and the [JavaScript API](wasm/README.md) against your application. Keep the JavaScript adapter and Wasm binary from the same revision. CI [rebuilds v0.11.0 consumers](docs/VERIFICATION.md#previous-release-consumers) against the current public APIs. See the [1.0 readiness checklist](docs/STABILITY.md) for remaining compatibility decisions.
+For upgrades, test the public Rattle API and the [JavaScript API](wasm/README.md) against your application. Keep the JavaScript adapter and Wasm binary from the same revision. CI [rebuilds v0.11.0 and v0.12.0 consumers](docs/VERIFICATION.md#previous-release-consumers) against the current public APIs. See the [1.0 readiness checklist](docs/STABILITY.md) for remaining compatibility decisions.
 
 ## Full WebAssembly API
 
