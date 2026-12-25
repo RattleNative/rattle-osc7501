@@ -2,6 +2,7 @@ from native.List use length-append
 from Rattle.core.specs.Lemmas.Text.Str use test_in
 from RattleGenerated.Prelude use ThisTarget
 pub mod Roundtrip
+pub mod Events
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 from Rattle.core.specs.Lemmas.Auto use auto

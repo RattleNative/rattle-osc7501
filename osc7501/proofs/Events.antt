@@ -1,0 +1,50 @@
+from Rattle.osc7501.types use decode-Direction as Direction, model-Output as Output, Bytes,
+    framing-Action as Action, Wait, Start, Reset, Pass, Keep, Bell, Stop
+from Rattle.osc7501.specs use decoded_event_of, decoded_event, sequence, octets
+use Rattle.osc7501.specs.Stream as m
+from RattleGenerated.Prelude use Bool, List, ℕ, [], ◌∷◌, ◌++◌, ◌≡◌, refl, Some, None, false
+
+-- Preserve raw passthrough bytes and decode each completed frame exactly once.
+abbrev pub project : Direction → List m.Raw → List Output
+project dir [] = []
+project dir ((None, bs, _) ∷ xs) = Bytes bs ∷ project dir xs
+project dir ((Some end, bs, n) ∷ xs) = sequence bs n end dir ∷ project dir xs
+
+project_bytes : (dir : Direction) (xs : List ℕ) → project dir (m.raw_bytes xs) ≡ octets xs
+project_bytes dir [] = refl
+project_bytes dir (b ∷ xs) = rw (project_bytes dir xs)
+
+project_append : (dir : Direction) (xs ys : List m.Raw) →
+    project dir (xs ++ ys) ≡ project dir xs ++ project dir ys
+project_append dir [] ys = refl
+project_append dir ((None, bs, n) ∷ xs) ys = rw (project_append dir xs ys)
+project_append dir ((Some end, bs, n) ∷ xs) ys = rw (project_append dir xs ys)
+
+pub decoded_chunks : (dir : Direction) (s : m.Machine) (xs ys : List ℕ) →
+    let left = m.run (decoded_event dir) s xs in
+    let right = m.run (decoded_event dir) left.0 ys in
+    m.run (decoded_event dir) s (xs ++ ys) ≡ (right.0, left.1 ++ right.1)
+decoded_chunks dir s xs ys = m.chunks (decoded_event dir) s xs ys
+
+step : (dir : Direction) (s : m.Machine) (b : ℕ) (t : ℕ × Bool × Bool × ℕ × Action) →
+    let raw = m.event_of s b t in decoded_event_of dir s b t ≡ (raw.0, project dir raw.1)
+step dir s b (_, _, _, _, Wait) = refl
+step dir s b (_, _, _, _, Start) = refl
+step dir s b (_, _, _, _, Reset) = refl
+step dir s b (_, _, _, _, Keep) = refl
+step dir s b (_, _, _, _, Pass n current) = rw (project_bytes dir (m.passed (Pass n current) b))
+step dir s b (_, _, _, _, Bell) = refl
+step dir s b (_, _, _, _, Stop) = refl
+
+pub decoded_trace : (dir : Direction) (s : m.Machine) (xs : List ℕ) →
+    let raw = m.run m.event s xs in
+    m.run (decoded_event dir) s xs ≡ (raw.0, project dir raw.1)
+decoded_trace dir s [] = refl
+decoded_trace dir s (b ∷ xs) =
+    rw (step dir s b (m.step s.0 s.1 s.2 s.3 b), decoded_trace dir (m.event s b).0 xs,
+        project_append)
+
+pub through_eof : (dir : Direction) (s : m.Machine) (xs : List ℕ) →
+    let out = m.run (decoded_event dir) s xs in
+    out.1 ++ octets (m.eof out.0.0) ≡ project dir (m.finish_trace s xs)
+through_eof dir s xs = rw (decoded_trace dir s xs, project_append, project_bytes)

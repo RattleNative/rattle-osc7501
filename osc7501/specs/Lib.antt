@@ -1,3 +1,4 @@
+from Rattle.osc7501.types use framing-Action
 from Rattle.osc7501.types use scan-Scanner as Scanner, model-Output as Output, Bytes as PassBytes, Sequence
 from Rattle.osc7501.types use Kind as BadKind, Progress, App
 from Rattle.osc7501.types use decode-Direction as Direction, ToTerminal, ToProgram, Query, Framing
@@ -604,15 +605,17 @@ normalize_append [] ys = refl
 normalize_append (PassBytes bs ∷ xs) ys = rw (normalize_append xs ys, append_assoc)
 normalize_append (Sequence m end ∷ xs) ys = rw (normalize_append xs ys)
 
-abbrev pub decoded_event : Direction → stream.Machine → ℕ → stream.Machine × List Output
-decoded_event dir s b =
-    let t = stream.step s.0 s.1 s.2 s.3 b in
+abbrev pub decoded_event_of : Direction → stream.Machine → ℕ → (ℕ × Bool × Bool × ℕ × framing-Action) → stream.Machine × List Output
+decoded_event_of dir s b t =
     let buf = stream.buffered t.4 s.4 b in
     let pass = octets (stream.passed t.4 b) in
     elim (stream.terminator t.4) [
         None ↦ ((t.0, t.1, t.2, t.3, buf), pass)
       | Some end ↦ (machine (start dir), pass ++ [ sequence buf s.3 end dir ])
     ]
+
+abbrev pub decoded_event : Direction → stream.Machine → ℕ → stream.Machine × List Output
+decoded_event dir s b = decoded_event_of dir s b (stream.step s.0 s.1 s.2 s.3 b)
 
 abbrev pub pending : List Output → wire.Bytes → List Output
 pending events bytes = normalize events ++ octets bytes

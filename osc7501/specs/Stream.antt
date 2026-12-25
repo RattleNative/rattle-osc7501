@@ -115,14 +115,16 @@ coalesce (b ∷ xs) ys = rw (coalesce xs ys)
 abbrev pub Machine : Type 0
 Machine = ℕ × Bool × Bool × ℕ × List ℕ
 
-abbrev pub event : Machine → ℕ → Machine × List Raw
-event s b =
-    let t = step s.0 s.1 s.2 s.3 b in
+abbrev pub event_of : Machine → ℕ → (ℕ × Bool × Bool × ℕ × Action) → Machine × List Raw
+event_of s b t =
     let buf = buffered t.4 s.4 b in
     elim (terminator t.4) [
         None ↦ ((t.0, t.1, t.2, t.3, buf), raw_bytes (passed t.4 b))
         | Some end ↦ ((0, false, false, 0, []), [ (Some end, buf, s.3) ])
     ]
+
+abbrev pub event : Machine → ℕ → Machine × List Raw
+event s b = event_of s b (step s.0 s.1 s.2 s.3 b)
 
 abbrev pub finish_trace : Machine → List ℕ → List Raw
 finish_trace s xs = let r = run event s xs in r.1 ++ raw_bytes (eof r.0.0)
