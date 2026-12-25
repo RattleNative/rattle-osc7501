@@ -28,29 +28,42 @@ fn capabilities(body: &[u8]) -> Result<Message, Error> {
     Ok(Message::Reply(caps))
 }
 
-fn decoded(s: &[u8], limit: usize, error: Error) -> Result<Option<String>, Error> {
+fn decoded(s: &[u8], limit: usize, error: Error) -> Result<Option<String>, Error>
+    ensures { result ≡ specs.optional_text s.now limit error }
+{
     if s.is_empty() {
         return Ok(None);
     }
     Ok(Some(text::decode(s, limit).ok_or(error)?))
 }
 
-fn report(body: &[u8]) -> Result<Message, Error> {
+fn report(body: &[u8]) -> Result<Message, Error>
+    ensures { result ≡ specs.decode_report body.now }
+{
     let raw = crate::parser::collect(body)?;
-    let id = if raw.id.is_empty() {
-        None
-    } else {
-        Some(String::from_utf8(raw.id.to_vec()).map_err(|_| Error::Id)?)
-    };
+    let id = identifier(raw.id)?;
     // Even a clear must pass text validation before it can remove a record.
     let title = decoded(raw.title, MAX_TITLE, Error::Title)?;
     let msg = decoded(raw.msg, MAX_MSG, Error::Message)?;
+    finish(raw, id, title, msg)
+}
+
+fn identifier(input: &[u8]) -> Result<Option<String>, Error>
+    ensures { result ≡ specs.identifier input.now }
+{
+    if input.is_empty() { return Ok(None); }
+    Ok(Some(text::utf8(input.to_vec()).ok_or(Error::Id)?))
+}
+
+fn finish(raw: crate::parser::Raw<'_>, id: Option<String>, title: Option<String>, msg: Option<String>) -> Result<Message, Error>
+    ensures { result ≡ specs.finish_report (specs.view raw) id title msg }
+{
     if raw.state == b"clear" {
         return Ok(Message::Clear(id));
     }
     let state = State::parse(raw.state).ok_or(Error::State)?;
     let app = if valid_app(raw.app) {
-        String::from_utf8(raw.app.to_vec()).ok()
+        text::utf8(raw.app.to_vec())
     } else {
         None
     };

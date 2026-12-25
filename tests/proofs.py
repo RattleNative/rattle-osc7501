@@ -31,9 +31,9 @@ def reject(path, old, new, diagnostic):
 
 
 if __name__ == "__main__":
-    reject("src/decode.rs", "    let mut caps =", "    if body.len() == 11 { loop {} }\n    let mut caps =",
+    reject("src/decode.rt", "    let mut caps =", "    if body.len() == 11 { loop {} }\n    let mut caps =",
            "`decode-capabilities` has goals")
-    reject("src/decode.rs", "    let mut caps =", "    if body.len() == 11 { panic!() }\n    let mut caps =",
+    reject("src/decode.rt", "    let mut caps =", "    if body.len() == 11 { panic!() }\n    let mut caps =",
            "`decode-capabilities` has goals")
     reject("src/wire.rt", "saturating_sub(2)", "saturating_sub(3)", "`wire-unframe` has goals")
     reject("src/wire.rt", "b\":title=\"", "b\":msg=\"", "`wire-title` has goals")

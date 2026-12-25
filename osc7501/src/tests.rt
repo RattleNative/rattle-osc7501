@@ -525,3 +525,19 @@ fn utf8_control_boundaries_and_malformed_text()
         assert_eq!(decode_body(&body, Terminator::St, Direction::ToTerminal), Err(Error::Title));
     }
 }
+
+#[test]
+#[partial]
+fn report_error_precedence()
+{
+    for (input, error) in [
+        ("state=bad:title=A:msg=A:id=!", Error::Id),
+        ("state=bad:title=A:msg=A", Error::Title),
+        ("state=bad:msg=A", Error::Message),
+        ("state=bad:msg=QQ==", Error::State),
+        ("state=clear:msg=A", Error::Message),
+        ("state=clear:msg=A:title=A", Error::Title),
+    ] {
+        assert_eq!(decode_body(input.as_bytes(), Terminator::Bel, Direction::ToTerminal), Err(error));
+    }
+}

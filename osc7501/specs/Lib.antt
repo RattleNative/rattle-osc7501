@@ -1,3 +1,4 @@
+from Rattle.osc7501.types use model-Message as Msg, Report as MakeReport, Clear, State as BadState, Title, Message as BadMessage
 from Rattle.core.specs.Lemmas.Text.Str use test_in, test_out
 from Rattle.core.specs.Text.Utf8 use IsUtf8
 from Rattle.core.specs.Text.Str use is_utf8
@@ -429,3 +430,27 @@ decode_text xs limit = elim (base64.decode xs limit) [ None ↦ None | Some byte
 
 pub rejected_utf8 : (xs : wire.Bytes) → ¬ (IsUtf8 xs) → is_utf8 xs ≡ false
 rejected_utf8 xs h = grind (test_out xs, h)
+
+abbrev pub optional_text : wire.Bytes → ℕ → model-Error → Result Field model-Error
+optional_text xs limit e = cond (eqb (length xs) 0) (Ok None)
+    (elim (decode_text xs limit) [ None ↦ Err e | Some t ↦ Ok (Some t) ])
+
+abbrev pub identifier : wire.Bytes → Result Field model-Error
+identifier xs = cond (eqb (length xs) 0) (Ok None)
+    (elim (utf8 xs) [ None ↦ Err Id | Some id ↦ Ok (Some id) ])
+
+abbrev pub finish_report : Raw → Field → Field → Field → Result Msg model-Error
+finish_report r id title msg =
+    cond (tokens.same r.0 [ 99, 108, 101, 97, 114 ]) (Ok (Clear id))
+    (elim (tokens.parse_state r.0) [ None ↦ Err BadState | Some s ↦
+        Ok (MakeReport (record { state = s; id = id; title = title; msg = msg;
+            app = cond (valid_app r.4) (utf8 r.4) None;
+            kind = read_kind s (Some r.2); progress = read_progress s (Some r.3); })) ])
+
+abbrev pub decode_report : wire.Bytes → Result Msg model-Error
+decode_report body =
+    elim (collect body) [ Err e ↦ Err e | Ok r ↦
+    elim (identifier r.1) [ Err e ↦ Err e | Ok id ↦
+    elim (optional_text r.5 192 Title) [ Err e ↦ Err e | Ok title ↦
+    elim (optional_text r.6 2048 BadMessage) [ Err e ↦ Err e | Ok msg ↦
+        finish_report r id title msg ] ] ] ]
