@@ -6,7 +6,7 @@
 
 A Rattle library for the [Program Status Protocol, revision 0.4](https://www.superlogical.com/rex/docs/build/program-status). A CLI can report progress, a terminal can keep records for each pane, and a log viewer can extract reports from mixed output. The library leaves terminal I/O and presentation to the caller.
 
-**This checkout prepares v0.12.0.** Pin a published tag such as v0.11.0 for reproducible builds. The API may change before 1.0. See the [JavaScript and Wasm guide](wasm/README.md) and [verification report](docs/VERIFICATION.md).
+**v0.12.0 is a pre-1.0 release.** Pin the tag for reproducible builds. The API may change before 1.0. See the [JavaScript and Wasm guide](wasm/README.md) and [verification report](docs/VERIFICATION.md).
 
 ## Send and receive a report
 
@@ -81,11 +81,11 @@ Send `Event::Prompt` or `Event::ProcessExit` to drop working and blocked records
 
 ## Verification and tests
 
-The native library sets `#![total]`. Rattle checks termination and panic freedom under its execution assumptions. Only test functions opt out. See the [verification report](docs/VERIFICATION.md) for the evidence from contracts through the native executable and the [v0.11.0 report](https://github.com/RattleNative/rattle-osc7501/blob/v0.11.0/docs/VERIFICATION.md) for the published pre-release.
+The native library sets `#![total]`. Rattle checks termination and panic freedom under its execution assumptions. Only test functions opt out. See the [verification report](docs/VERIFICATION.md) for the evidence from contracts through the native executable and the [v0.11.0 report](https://github.com/RattleNative/rattle-osc7501/blob/v0.11.0/docs/VERIFICATION.md) for the previous pre-release.
 
 | Evidence | What it covers |
 |---|---|
-| Implementation contracts | Paths, apps, progress, state and kind tokens, Base64 loops, UTF-8, encoding and decoding all message variants, framing, scanner events, exact record lookup, inherited apps and store updates |
+| Implementation contracts | Report defaults, feature probe bytes, paths, apps, progress, state and kind tokens, Base64 loops, UTF-8, encoding and decoding all message variants, framing, scanner events, exact record lookup, inherited apps and store updates |
 | Model theorems | Bounded, padded Base64 round trips, public codec round trips with BEL and ST, capacity, unique keys and eviction order across mixed store operations, and chunk-independent decoded events and store results through EOF |
 | Runtime tests | Whole wire frames, UTF-8, malformed inputs, scanner event assembly, EOF, Wasm integration and three-way comparisons of native, Rust and Wasm traces |
 

@@ -1,6 +1,6 @@
 # Verification and testing
 
-This describes the current checkout. The [v0.11.0 report](https://github.com/RattleNative/rattle-osc7501/blob/v0.11.0/docs/VERIFICATION.md) records the scope of the published pre-release.
+This describes the current checkout. The [v0.11.0 report](https://github.com/RattleNative/rattle-osc7501/blob/v0.11.0/docs/VERIFICATION.md) records the scope of the previous pre-release.
 
 ## What Rattle checks
 
@@ -13,6 +13,8 @@ Run `./check.sh` with the compiler and Bazel described in the [native workflow](
 | Base64 lists | Appending preserves the existing output. Decoding a padded encoding returns the input exactly when its byte length fits the limit. | Contracts on the encoder, padding removal, size calculation and decoder with [loop invariants](../osc7501/proofs/Invariants.antt) and the `bounded_roundtrip` theorem |
 | [Wire tokens](../osc7501/src/tokens.rt) | State and kind spellings round-trip. Only blocked reports allow kinds. Working and blocked reports allow progress. Each terminator leaves the exact body budget. | Total functions and [token specifications](../osc7501/specs/Tokens.antt) |
 | [Canonical frames](../osc7501/specs/Lib.antt) | `frame_roundtrip` recovers every admissible report and its BEL or ST terminator from the serialized bytes | [Writer and unframer contracts](../osc7501/src/wire.rt), [model of field splitting and collection](../osc7501/specs/Wire.antt) and `report_roundtrip` |
+| [Report construction](../osc7501/src/model.rt) | `Report::new` preserves the supplied state and sets ID, kind, progress, app, title and message to `None` | The `new_report` specification covers all five states |
+| [Feature detection](../osc7501/src/encode.rt) | `feature_probe` emits the framed query with the requested BEL or ST terminator followed by the three DA1 bytes `1b 5b 63` | The postcondition covers the returned bytes. The caller handles terminal replies and timeouts. |
 | [Public decoder](../osc7501/src/decode.rt) | Exact result or error for both directions, including reports, clears, queries and capability replies | [Field collection](../osc7501/src/parser.rt), [reply lists](../osc7501/src/caps.rt), [UTF-8](../osc7501/src/text.rt) and the `decode_body` and `decode` specifications |
 | [Public report round trip](../osc7501/proofs/Roundtrip.antt) | `encode_decode` proves successful encoding and exact recovery of each printable report and its BEL or ST terminator | Public report encoder contract and public decoder contract with `ToTerminal` |
 | [Clear and query](../osc7501/proofs/Roundtrip.antt) | `clear_roundtrip` preserves an absent or valid UTF-8 path. `query_roundtrip` preserves a query. | Both terminators with `ToTerminal`. In the opposite direction a bare query decodes as the default capability reply. |
@@ -35,11 +37,11 @@ Run `./check.sh` with the compiler and Bazel described in the [native workflow](
 
 ## Proof boundary
 
-The [crate root](../osc7501/src/lib.rt) sets `#![total]`. This makes termination and panic freedom the defaults under the [pinned language reference](https://github.com/relationalproof/rattle/blob/5584ef617bb750a2ec46247d2822e75f1314264c/rattle/docs/REFERENCE.md). Only unit tests use `#[partial]` so that failed assertions can report errors. The trimming loops use the remaining slice length as a decreasing measure.
+The [crate root](../osc7501/src/lib.rt) sets `#![total]`. This makes termination and panic freedom the defaults under the [pinned language reference](https://github.com/relationalproof/rattle/blob/5584ef617bb750a2ec46247d2822e75f1314264c/rattle/docs/REFERENCE.md). All production library modules use native Rattle. The [Wasm build script](../wasm/build.rs) adds Serde derives only to its generated Rust copy of the model. Only unit tests use the Rust dialect in this crate and opt out with `#[partial]` so that failed assertions can report errors. The trimming loops use the remaining slice length as a decreasing measure.
 
 Totality does not guarantee successful allocation, sufficient stack or functional correctness. The store contracts describe returned results. Rattle is a [research preview](https://github.com/anthropics/rattle#security-considerations). The JavaScript adapter and host application fall outside the native proof.
 
-After a successful build, run `python3 tests/proofs.py`. The suite makes 48 separate changes in temporary packages and requires a specific rejection for each. These include a panic and an infinite loop in Rust-dialect code, incorrect field keys, a corrupted round-trip conclusion, wrong decoder errors, broken framing, incorrect Base64 output, a missed cancellation, a reversed idle policy, a dropped chunk, inverted key and path checks, a policy change that overwrites capacity, missed eviction, an incorrect uniqueness predicate and a skipped replay step. An unrelated compiler or build error fails the test.
+After a successful build, run `python3 tests/proofs.py`. The suite makes 52 separate changes in temporary packages and requires a specific rejection for each. These include a panic and an infinite loop in the report constructor, changed report defaults, corrupted feature query and DA1 bytes, incorrect field keys, a corrupted round-trip conclusion, wrong decoder errors, broken framing, incorrect Base64 output, a missed cancellation, a reversed idle policy, a dropped chunk, inverted key and path checks, a policy change that overwrites capacity, missed eviction, an incorrect uniqueness predicate and a skipped replay step. An unrelated compiler or build error fails the test.
 
 ## How far the native proof reaches
 
