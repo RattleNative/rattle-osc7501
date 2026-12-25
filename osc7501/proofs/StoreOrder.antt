@@ -47,3 +47,64 @@ pub update_order : (xs : List Row) (cap : ℕ) (r : Row) →
     s.updated xs cap (s.location xs r) r ≡ survivors xs cap r ++ [ r ]
 update_order xs cap r = grind (offset xs r 0, remove_index xs r)
 
+
+abbrev absent : List ℕ → List Row → Bool
+absent k [] = true
+absent k (x ∷ xs) = not (s.store.same s.subtree (key x) k) && absent k xs
+
+abbrev pub unique : List Row → Bool
+unique [] = true
+unique (x ∷ xs) = absent (key x) xs && unique xs
+
+pub identical : (k : List ℕ) → s.store.same s.subtree k k ≡ true
+identical [] = refl
+identical (x ∷ xs) = grind (identical xs)
+
+absent_erase : (k : List ℕ) (xs : List Row) (r : Row) →
+    absent k xs ≡ true → absent k (erase xs r) ≡ true
+absent_erase k [] r h = refl
+absent_erase k (x ∷ xs) r h = grind (absent_erase k xs r (grind))
+
+clean : (xs : List Row) (r : Row) → unique xs ≡ true →
+    (unique (erase xs r) ≡ true) × (absent (key r) (erase xs r) ≡ true)
+clean [] r h = (refl, refl)
+clean (x ∷ xs) r h = split (clean xs r (grind)) (hit x r) refl
+    where
+    split : ((unique (erase xs r) ≡ true) × (absent (key r) (erase xs r) ≡ true)) → (b : Bool) → hit x r ≡ b →
+        (unique (cond b xs (x ∷ erase xs r)) ≡ true) ×
+        (absent (key r) (cond b xs (x ∷ erase xs r)) ≡ true)
+    split ih true eq = (grind, grind (same_key (key x) (key r) eq))
+    split ih false eq = (grind (absent_erase (key x) xs r (grind), ih.0),
+        grind (ih.1))
+
+
+absent_append : (k : List ℕ) (xs : List Row) (r : Row) →
+    absent k (xs ++ [ r ]) ≡ (absent k xs && not (s.store.same s.subtree (key r) k))
+absent_append k [] r = grind
+absent_append k (x ∷ xs) r = grind (absent_append k xs r)
+
+symmetric : (k j : List ℕ) → s.store.same s.subtree k j ≡ false →
+    s.store.same s.subtree j k ≡ false
+symmetric k j h = test (s.store.same s.subtree j k) refl
+    where
+    test : (b : Bool) → s.store.same s.subtree j k ≡ b → b ≡ false
+    test false _ = refl
+    test true eq = grind (same_key j k eq)
+
+append_unique : (xs : List Row) (r : Row) → unique xs ≡ true → absent (key r) xs ≡ true →
+    unique (xs ++ [ r ]) ≡ true
+append_unique [] r u a = refl
+append_unique (x ∷ xs) r u a = grind (absent_append (key x) xs r,
+    symmetric (key x) (key r) (grind), append_unique xs r (grind) (grind))
+
+oldest : (xs : List Row) (r : Row) → unique xs ≡ true → absent (key r) xs ≡ true →
+    unique (drop 1 xs ++ [ r ]) ≡ true
+oldest [] r u a = refl
+oldest (x ∷ xs) r u a = append_unique xs r (grind) (grind)
+
+pub update_unique : (xs : List Row) (cap : ℕ) (r : Row) → unique xs ≡ true →
+    unique (s.updated xs cap (s.location xs r) r) ≡ true
+update_unique xs cap r u = rw (update_order xs cap r)
+    (grind (remove_index xs r, append_unique (erase xs r) r (clean xs r u).0 (clean xs r u).1,
+        oldest (erase xs r) r (clean xs r u).0 (clean xs r u).1))
+
