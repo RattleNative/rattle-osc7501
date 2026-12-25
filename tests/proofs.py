@@ -98,3 +98,5 @@ if __name__ == "__main__":
     reject("src/lib.rt", "n <= 4088", "n <= 4089", "`count_body` has goals")
     reject("src/records.rt", "crate::State::Idle => !drop_idle", "crate::State::Idle => drop_idle",
            "`records-survives` has goals")
+    reject("proofs/Events.antt", "drive dir out.0 (consume table out.1) more",
+           "drive dir out.0 table more", "pipeline_chunks d st t xs")

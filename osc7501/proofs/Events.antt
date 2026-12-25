@@ -110,4 +110,3 @@ pipeline dir s table parts =
     whole d st t (xs ∷ more) =
         let out = m.run (decoded_event d) st xs in
         rw (pipeline_chunks d st t xs (flatten more)) (whole d out.0 (consume t out.1) more)
-
