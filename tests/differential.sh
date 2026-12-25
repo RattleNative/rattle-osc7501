@@ -7,3 +7,4 @@ tests/compat.sh "$out"
 rustc --edition 2024 --crate-name osc7501 --crate-type rlib "$out/lib.rs" -o "$out/libosc7501.rlib"
 rustc --edition 2024 tests/driver/src/main.rs --extern "osc7501=$out/libosc7501.rlib" -o "$out/driver"
 node tests/differential.mjs
+node tests/api/wire.mjs bazel-bin/tests/driver/driver "$out/driver"
