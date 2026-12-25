@@ -1,3 +1,4 @@
+from Rattle.osc7501.types use decode-Direction as Direction, ToTerminal, ToProgram, Query, Framing
 from Rattle.osc7501.types use model-Capabilities as Caps, Reply
 from Rattle.osc7501.types use model-Message as Msg, Report as MakeReport, Clear, State as BadState, Title, Message as BadMessage
 from Rattle.core.specs.Lemmas.Text.Str use test_in, test_out
@@ -489,3 +490,19 @@ cap_pairs (b ∷ xs) rest n c = cond (eqb b 58)
 
 abbrev pub reply : wire.Bytes → Result Msg model-Error
 reply body = cap_pairs body body 0 defaults
+
+abbrev pub dispatch : wire.Bytes → Direction → Result Msg model-Error
+dispatch body ToProgram =
+    cond (tokens.same (trim (split body 58).0) [ 63 ]) (reply body) (Err Framing)
+dispatch body ToTerminal =
+    cond (tokens.same (trim body) [ 63 ]) (Ok Query)
+    (cond (tokens.same (trim (split body 58).0) [ 63 ]) (Err Framing) (decode_report body))
+
+abbrev pub decode_body : wire.Bytes → Terminator → Direction → Result Msg model-Error
+decode_body body end dir =
+    cond (ltb 4096 (length body + 7 + length (tokens.ending end))) (Err Limit)
+    (cond (intact body) (dispatch body dir) (Err Framing))
+
+abbrev pub decode : wire.Bytes → Direction → Result (Msg × Terminator) model-Error
+decode frame dir = elim (unframe frame) [ None ↦ Err Framing | Some p ↦
+    elim (decode_body p.0 p.1 dir) [ Err e ↦ Err e | Ok message ↦ Ok (message, p.1) ] ]

@@ -555,3 +555,20 @@ fn capability_lists_replace_preserve_order_and_ignore_unknown_tokens()
     assert_eq!(decode_body(b"?:states=:kinds=other", Terminator::St, Direction::ToProgram),
         Ok(Message::Reply(Capabilities { states: vec![], kinds: vec![] })));
 }
+
+#[test]
+#[partial]
+fn public_decoder_matches_body_in_both_directions()
+{
+    for body in ["?", "?:states=done", "state=idle", "state=clear:id=x", "state=bad", "state=done:\x18"] {
+        for end in [Terminator::Bel, Terminator::St] {
+            let mut frame = PREFIX.to_vec();
+            frame.extend_from_slice(body.as_bytes());
+            frame.extend_from_slice(end.bytes());
+            for dir in [Direction::ToTerminal, Direction::ToProgram] {
+                let expected = decode_body(body.as_bytes(), end, dir).map(|m| (m, end));
+                assert_eq!(decode(&frame, dir), expected);
+            }
+        }
+    }
+}

@@ -64,7 +64,9 @@ fn finish(raw: crate::parser::Raw<'_>, id: Option<String>, title: Option<String>
 }
 
 /// Parse a body after a VT parser has removed the prefix and terminator.
-pub fn decode_body(body: &[u8], end: Terminator, direction: Direction) -> Result<Message, Error> {
+pub fn decode_body(body: &[u8], end: Terminator, direction: Direction) -> Result<Message, Error>
+    ensures { result ≡ specs.decode_body body.now end direction }
+{
     if body.len() > end.max_body() {
         return Err(Error::Limit);
     }
@@ -92,7 +94,9 @@ pub fn decode_body(body: &[u8], end: Terminator, direction: Direction) -> Result
 }
 
 /// Decode exactly one framed sequence. Use a scanner for mixed output.
-pub fn decode(frame: &[u8], direction: Direction) -> Result<(Message, Terminator), Error> {
+pub fn decode(frame: &[u8], direction: Direction) -> Result<(Message, Terminator), Error>
+    ensures { result ≡ specs.decode frame.now direction }
+{
     let (body, end) = crate::wire::unframe(frame).ok_or(Error::Framing)?;
     Ok((decode_body(body, end, direction)?, end))
 }
