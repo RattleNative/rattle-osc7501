@@ -23,6 +23,52 @@ for (const { name, body } of fixtures('parse')) {
 for (const { name, stream } of fixtures('scan')) add(name, stream)
 assert.equal(streams.length, 166)
 
+const frame = (body, end = '\x07') => '\x1b]7501;' + body + end
+add('empty', '')
+add('binary passthrough and partial prefix', Buffer.from([0, 255, 128, 27, 93, 55]))
+add('frame split at adapter window', 'x'.repeat(16380) + frame('state=done:msg=5LiW55WM'))
+add('ST split at adapter window', 'x'.repeat(16375) + frame('?', '\x1b\\'))
+for (const end of ['\x07', '\x1b\\']) {
+  const budget = 4096 - 7 - end.length
+  for (const delta of [-1, 0, 1]) {
+    add(`ignored bytes budget ${budget} + ${delta}`, frame('?'.padStart(budget + delta, '\0'), end))
+  }
+}
+// The original reply fits, but spelling out the default kinds no longer fits.
+add('expanded reply exceeds budget', frame('?:states=' + 'idle,'.repeat(815) + 'idle'))
+add('evict, inherit, replace and clear', [
+  ...Array.from({ length: 66 }, (_, i) => frame(`state=done:id=a${i}`)),
+  frame('state=done:id=a2:app=weekend'), frame('state=working:id=a2/child:progress=0'),
+  frame('state=clear:id=a3'), frame('state=clear:id=a2:msg=A'),
+].join(''))
+
+// A fixed seed identifies each stream independently of enumeration order.
+function mixed(seed) {
+  let state = seed
+  function next(n) {
+    state = (Math.imul(1664525, state) + 1013904223) >>> 0
+    return (state >>> 8) % n
+  }
+  const fragments = [
+    frame('state=idle'), frame('state=clear:id=x'), frame('state=working:id=x:progress=17'),
+    frame('state=blocked:kind=auth:title=YQ==', '\x1b\\'), frame('?:states=done,idle:kinds=auth'),
+    frame('?'), frame('state=done:id=x//y'), frame('state=done:msg=AA=='),
+    '\x1b]7501;', '\x1b]750', '\x1bP', '\x1b\\', '\x07', '\x18', '\x1a',
+  ]
+  const parts = Array.from({ length: 1 + next(16) }, () => {
+    const i = next(fragments.length + 2)
+    return i < fragments.length
+      ? Buffer.from(fragments[i])
+      : Buffer.from(Array.from({ length: next(40) }, () => next(256)))
+  })
+  const bytes = Buffer.concat(parts)
+  const changes = next(5)
+  for (let i = 0; bytes.length && i < changes; i++) bytes[next(bytes.length)] = next(256)
+  return bytes
+}
+
+for (let seed = 0; seed < 512; seed++) add(`mixed seed ${seed}`, mixed(seed))
+
 function record(r, app = null) {
   return ['report', r.state, r.id, r.kind, r.progress, r.app, r.title, r.msg, app].join('\t')
 }
