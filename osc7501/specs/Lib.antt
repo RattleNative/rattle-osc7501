@@ -1,3 +1,4 @@
+from Rattle.osc7501.types use scan-Scanner as Scanner, model-Output as Output, Bytes as PassBytes, Sequence
 from Rattle.osc7501.types use Kind as BadKind, Progress, App
 from Rattle.osc7501.types use decode-Direction as Direction, ToTerminal, ToProgram, Query, Framing
 from Rattle.osc7501.types use model-Capabilities as Caps, Reply
@@ -568,3 +569,14 @@ encoding (MakeReport r) end result = result ≡ encode_report r end
 encoding (Clear id) end result = result ≡ encode_clear id end
 encoding Query end result = result ≡ Ok (framed [ 63 ] end)
 encoding (Reply c) end result = result ≡ encode_reply c end
+
+-- Scanner completion compares the unfiltered wire length to the budget.
+abbrev pub machine : Scanner → stream.Machine
+machine s = (s.matched, s.opaque, s.escape, s.wire_len, s.body)
+
+abbrev pub start : Direction → Scanner
+start dir = record { direction = dir; matched = 0; opaque = false; escape = false; wire_len = 0; body = [] }
+
+abbrev pub sequence : wire.Bytes → ℕ → Terminator → Direction → Output
+sequence body n end dir = Sequence
+    (cond (ltb 4096 (n + 7 + length (tokens.ending end))) (Err Limit) (decode_body body end dir)) end

@@ -572,3 +572,21 @@ fn public_decoder_matches_body_in_both_directions()
         }
     }
 }
+
+#[test]
+#[partial]
+fn wire_budget_counts_ignored_controls_before_reset()
+{
+    for end in [Terminator::Bel, Terminator::St] {
+        let mut scanner = Scanner::new(Direction::ToTerminal);
+        for extra in [1, 0] {
+            assert!(scanner.feed(PREFIX).is_empty());
+            assert!(scanner.feed(&vec![0; end.max_body() - 1 + extra]).is_empty());
+            assert!(scanner.feed(b"?").is_empty());
+            let expected = if extra == 0 { Ok(Message::Query) } else { Err(Error::Limit) };
+            assert_eq!(scanner.feed(end.bytes()), vec![Output::Sequence(expected, end)]);
+            assert!(scanner.finish().is_empty());
+            assert!(scanner.finish().is_empty());
+        }
+    }
+}

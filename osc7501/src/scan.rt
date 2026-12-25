@@ -1,12 +1,9 @@
 //! Incremental scanner for seven-bit OSC framing in mixed output.
-use crate::{Direction, Error, Message, Terminator, decode_body, framing};
+use crate::{Direction, Error, Terminator, decode_body, framing};
 
-#[derive(Debug, PartialEq, Eq)]
-pub enum Output {
-    Bytes(Vec<u8>),
-    Sequence(Result<Message, Error>, Terminator),
-}
+pub use crate::model::Output;
 
+#[derive(Drop)]
 pub struct Scanner {
     direction: Direction,
     matched: usize,
@@ -25,7 +22,9 @@ fn flush(events: &mut Vec<Output>, bytes: &mut Vec<u8>) {
 impl Scanner {
     #[cfg(test)]
     pub(crate) fn buffered_len(&self) -> usize { self.body.len() }
-    pub fn new(direction: Direction) -> Self {
+    pub fn new(direction: Direction) -> Self
+        ensures { result ≡ specs.start direction }
+    {
         Self {
             direction,
             matched: 0,
@@ -36,7 +35,9 @@ impl Scanner {
         }
     }
 
-    fn reset(&mut self) {
+    fn reset(&mut self)
+        ensures { self.new ≡ specs.start self.old.direction }
+    {
         self.matched = 0;
         self.body.clear();
         self.wire_len = 0;
@@ -44,7 +45,10 @@ impl Scanner {
         self.opaque = false;
     }
 
-    fn complete(&mut self, end: Terminator) -> Output {
+    fn complete(&mut self, end: Terminator) -> Output
+        ensures { result ≡ specs.sequence self.old.body self.old.wire_len end self.old.direction }
+        ensures reset { self.new ≡ specs.start self.old.direction }
+    {
         let result = if self.wire_len > end.max_body() {
             Err(Error::Limit)
         } else {
@@ -82,7 +86,10 @@ impl Scanner {
     }
 
     /// At EOF, release a partial prefix and discard an incomplete OSC 7501.
-    pub fn finish(&mut self) -> Vec<u8> {
+    pub fn finish(&mut self) -> Vec<u8>
+        ensures { result ≡ specs.stream.eof self.old.matched }
+        ensures reset { self.new ≡ specs.start self.old.direction }
+    {
         let bytes = framing::finish(self.matched);
         self.reset();
         bytes

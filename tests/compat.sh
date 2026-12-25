@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 out=$1
 mkdir -p "$out"
 for file in osc7501/src/*.rt; do
-    sed -E '/^#!\[dialect\(Rust\)\]$|^#!\[total\]$|^ *#\[(total|partial)\]$|^ +(ensures|requires)( [a-z_]+)? \{.*\}$/s/.*//' "$file" > "$out/$(basename "$file" .rt).rs"
+    sed -E '/^#!\[dialect\(Rust\)\]$|^#!\[total\]$|^ *#\[(total|partial|derive\(Drop\))\]$|^ +(ensures|requires)( [a-z_]+)? \{.*\}$/s/.*//' "$file" > "$out/$(basename "$file" .rt).rs"
 done
 for file in osc7501/src/*.rs; do
     cp "$file" "$out/"

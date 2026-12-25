@@ -107,3 +107,9 @@ pub enum Error {
     Kind,
     Framing,
 }
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Output {
+    Bytes(Vec<u8>),
+    Sequence(Result<Message, Error>, Terminator),
+}
