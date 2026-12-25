@@ -677,3 +677,26 @@ fn lookup_distinguishes_root_exact_keys_and_inherited_apps()
     assert_eq!(store.effective_app(Some("a/b")), Some("root"));
     assert!(store.get(Some("ab")).is_some());
 }
+
+#[test]
+#[partial]
+fn new_report_preserves_only_state() {
+    for state in [State::Idle, State::Working, State::Done, State::Blocked, State::Error] {
+        assert_eq!(Report::new(state), Report {
+            state,
+            id: None,
+            kind: None,
+            progress: None,
+            app: None,
+            title: None,
+            msg: None,
+        });
+    }
+}
+
+#[test]
+#[partial]
+fn probe_wire_bytes() {
+    assert_eq!(crate::feature_probe(Terminator::Bel), b"\x1b]7501;?\x07\x1b[c".to_vec());
+    assert_eq!(crate::feature_probe(Terminator::St), b"\x1b]7501;?\x1b\\\x1b[c".to_vec());
+}
