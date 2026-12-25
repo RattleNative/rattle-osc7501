@@ -33,7 +33,7 @@ def reject(path, old, new, diagnostic):
 if __name__ == "__main__":
     constructor = "    pub fn new(state: State) -> Self {"
     for invalid in ("loop {}", "panic!()"):
-        reject("src/model.rs", constructor,
+        reject("src/model.rt", constructor,
                constructor + "\n        if state == State::Done { " + invalid + " }",
                "`model-impl-Report-new` has goals")
     reject("src/encode.rt", "out.push(b'?')", "out.push(b'!')", "`encode-encode` has goals")
