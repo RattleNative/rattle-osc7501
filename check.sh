@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+python3 tests/test_contracts.py
+python3 tests/contracts.py
 bazel="${BAZEL:-../rattle/rattle/build/bazel}"
 "$bazel" test --jobs="${BAZEL_JOBS:-6}" --test_output=errors //osc7501 //osc7501:unit //tests/driver //examples/status
 python3 tests/conformance.py
