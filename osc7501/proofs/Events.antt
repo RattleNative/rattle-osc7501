@@ -1,3 +1,6 @@
+from Rattle.osc7501.types use store-Store as Table, Sequence
+from Rattle.osc7501.specs use normalize, advance
+from RattleGenerated.Prelude use Err, Ok
 from Rattle.osc7501.types use decode-Direction as Direction, model-Output as Output, Bytes,
     framing-Action as Action, Wait, Start, Reset, Pass, Keep, Bell, Stop
 from Rattle.osc7501.specs use decoded_event_of, decoded_event, sequence, octets
@@ -48,3 +51,63 @@ pub through_eof : (dir : Direction) (s : m.Machine) (xs : List ℕ) →
     let out = m.run (decoded_event dir) s xs in
     out.1 ++ octets (m.eof out.0.0) ≡ project dir (m.finish_trace s xs)
 through_eof dir s xs = rw (decoded_trace dir s xs, project_append, project_bytes)
+
+-- Consumer policy: apply successful messages in order and keep scanning on errors.
+abbrev pub consume : Table → List Output → Table
+consume table [] = table
+consume table (Sequence (Ok msg) _ ∷ rest) = consume (advance table msg) rest
+consume table (_ ∷ rest) = consume table rest
+
+pub consume_append : (table : Table) (xs ys : List Output) →
+    consume table (xs ++ ys) ≡ consume (consume table xs) ys
+consume_append table [] ys = refl
+consume_append table (Bytes _ ∷ xs) ys = consume_append table xs ys
+consume_append table (Sequence (Err _) _ ∷ xs) ys = consume_append table xs ys
+consume_append table (Sequence (Ok msg) _ ∷ xs) ys = consume_append (advance table msg) xs ys
+
+passthrough : (table : Table) (bs : List ℕ) → consume table (octets bs) ≡ table
+passthrough table [] = refl
+passthrough table (b ∷ bs) = passthrough table bs
+
+pub grouped : (table : Table) (xs : List Output) →
+    consume table (normalize xs) ≡ consume table xs
+grouped table [] = refl
+grouped table (Bytes bs ∷ xs) = rw (consume_append, passthrough table bs, grouped table xs)
+grouped table (Sequence (Err _) _ ∷ xs) = grouped table xs
+grouped table (Sequence (Ok msg) _ ∷ xs) = grouped (advance table msg) xs
+
+pub pipeline_chunks : (dir : Direction) (s : m.Machine) (table : Table) (xs ys : List ℕ) →
+    let left = m.run (decoded_event dir) s xs in
+    let right = m.run (decoded_event dir) left.0 ys in
+    consume table (m.run (decoded_event dir) s (xs ++ ys)).1 ≡
+        consume (consume table left.1) right.1
+pipeline_chunks dir s table xs ys = rw (decoded_chunks dir s xs ys, consume_append)
+
+pub pipeline_eof : (dir : Direction) (s : m.Machine) (table : Table) (xs : List ℕ) →
+    consume table (project dir (m.finish_trace s xs)) ≡
+        consume table (m.run (decoded_event dir) s xs).1
+pipeline_eof dir s table xs = rw (← through_eof dir s xs, consume_append, passthrough)
+
+abbrev pub flatten : List (List ℕ) → List ℕ
+flatten [] = []
+flatten (xs ∷ more) = xs ++ flatten more
+
+abbrev pub drive : Direction → m.Machine → Table → List (List ℕ) → Table
+drive dir s table [] = table
+drive dir s table (xs ∷ more) =
+    let out = m.run (decoded_event dir) s xs in
+    drive dir out.0 (consume table out.1) more
+
+-- Any finite partition, including empty chunks, gives the same final records.
+pub pipeline : (dir : Direction) (s : m.Machine) (table : Table) (parts : List (List ℕ)) →
+    drive dir s table parts ≡ consume table (project dir (m.finish_trace s (flatten parts)))
+pipeline dir s table parts =
+    rw (pipeline_eof dir s table (flatten parts)) (whole dir s table parts)
+    where
+    whole : (d : Direction) (st : m.Machine) (t : Table) (ps : List (List ℕ)) →
+        drive d st t ps ≡ consume t (m.run (decoded_event d) st (flatten ps)).1
+    whole d st t [] = refl
+    whole d st t (xs ∷ more) =
+        let out = m.run (decoded_event d) st xs in
+        rw (pipeline_chunks d st t xs (flatten more)) (whole d out.0 (consume t out.1) more)
+
