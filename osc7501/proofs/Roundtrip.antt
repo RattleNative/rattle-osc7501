@@ -1,3 +1,4 @@
+from std.Path use ap, ◌∙◌
 use Rattle.osc7501.specs as s
 use Rattle.osc7501.specs.Base64 as b64
 use Rattle.osc7501.specs.Tokens as tok
@@ -103,3 +104,115 @@ padded_length [] = refl
 padded_length (a ∷ []) = refl
 padded_length (a ∷ b ∷ []) = refl
 padded_length (a ∷ b ∷ c ∷ xs) = rw (padded_length xs) (grind)
+
+abbrev bytes : s.Field → Bytes
+bytes None = []
+bytes (Some xs) = xs
+
+abbrev Within : ℕ → s.Field → Type 0
+Within n v = Value (bytes v) × (length (bytes v) ≤ n)
+
+abbrev Good : wire.Slots → Type 0
+Good w = s.present (λ xs. s.valid xs ≡ true) w.0 ×
+    Within 10 w.1 × Within 3 w.2 × Within 32 w.3 × Within 256 w.4 × Within 2732 w.5
+
+state_value : (st : State) → Value (tok.state st) × (length (tok.state st) ≤ 7)
+state_value Idle = grind
+state_value Working = grind
+state_value Done = grind
+state_value Blocked = grind
+state_value Error = grind
+
+kind_value : (k : Option Kind) → Within 10 (s.optional tok.kind k)
+kind_value None = grind
+kind_value (Some Permission) = grind
+kind_value (Some Auth) = grind
+kind_value (Some Question) = grind
+
+progress_value : (v : Option ℕ) → Within 3 (s.optional s.printed v)
+progress_value None = grind
+progress_value (Some n) = grind
+
+application : (v : s.Field) → s.present (λ xs. s.valid_app xs ≡ true) v → Within 32 v
+application None h = grind
+application (Some xs) h = (app_value xs (grind), grind)
+
+text_value : (n : ℕ) (v : s.Field) → s.present (s.text_ok n) v →
+    Within (s.padded_size n) (s.optional b64.padded v)
+text_value n None h = grind
+text_value n (Some xs) h = (padded_value xs, rw (padded_length xs) (grind h.1))
+
+good : (r : Report) → s.admissible r → Good (s.slots r)
+good r h = (h.0, kind_value r.kind, progress_value r.progress, application r.app h.1,
+    text_value 192 r.title h.4, text_value 2048 r.msg h.5)
+
+add_id : (v : s.Field) (ps : List Bytes) (r : Raw) →
+    s.present (λ xs. s.valid xs ≡ true) v →
+    fold (Ok (r.0, [], r.2, r.3, r.4, r.5, r.6)) (wire.pair wire.id_key v ps) ≡
+    fold (Ok (r.0, bytes v, r.2, r.3, r.4, r.5, r.6)) ps
+add_id None ps r _ = refl
+add_id (Some xs) ps r h =
+    let v = path_value xs 1 0 (grind) in grind (trim xs v, v, h)
+
+
+add_kind : (v : s.Field) (ps : List Bytes) (r : Raw) → Within 10 v →
+    fold (Ok (r.0, r.1, [], r.3, r.4, r.5, r.6)) (wire.pair wire.kind_key v ps) ≡
+    fold (Ok (r.0, r.1, bytes v, r.3, r.4, r.5, r.6)) ps
+add_kind None ps r _ = refl
+add_kind (Some xs) ps r h = grind (trim xs h.0, h.0, h.1)
+
+add_progress : (v : s.Field) (ps : List Bytes) (r : Raw) → Within 3 v →
+    fold (Ok (r.0, r.1, r.2, [], r.4, r.5, r.6)) (wire.pair wire.progress_key v ps) ≡
+    fold (Ok (r.0, r.1, r.2, bytes v, r.4, r.5, r.6)) ps
+add_progress None ps r _ = refl
+add_progress (Some xs) ps r h = grind (trim xs h.0, h.0, h.1)
+
+add_app : (v : s.Field) (ps : List Bytes) (r : Raw) → Within 32 v →
+    fold (Ok (r.0, r.1, r.2, r.3, [], r.5, r.6)) (wire.pair wire.app_key v ps) ≡
+    fold (Ok (r.0, r.1, r.2, r.3, bytes v, r.5, r.6)) ps
+add_app None ps r _ = refl
+add_app (Some xs) ps r h = grind (trim xs h.0, h.0, h.1)
+
+add_title : (v : s.Field) (ps : List Bytes) (r : Raw) → Within 256 v →
+    fold (Ok (r.0, r.1, r.2, r.3, r.4, [], r.6)) (wire.pair wire.title_key v ps) ≡
+    fold (Ok (r.0, r.1, r.2, r.3, r.4, bytes v, r.6)) ps
+add_title None ps r _ = refl
+add_title (Some xs) ps r h = grind (trim xs h.0, h.0, h.1)
+
+add_msg : (v : s.Field) (ps : List Bytes) (r : Raw) → Within 2732 v →
+    fold (Ok (r.0, r.1, r.2, r.3, r.4, r.5, [])) (wire.pair wire.msg_key v ps) ≡
+    fold (Ok (r.0, r.1, r.2, r.3, r.4, r.5, bytes v)) ps
+add_msg None ps r _ = refl
+add_msg (Some xs) ps r h = grind (trim xs h.0, h.0, h.1)
+
+abbrev raw : Bytes → wire.Slots → Raw
+raw st w = (st, bytes w.0, bytes w.1, bytes w.2, bytes w.3, bytes w.4, bytes w.5)
+
+pairs : (st : Bytes) (w : wire.Slots) → Good w →
+    fold (Ok (st, [], [], [], [], [], [])) (wire.pairs w) ≡ Ok (raw st w)
+pairs st w h =
+    let r0 : Raw = (st, [], [], [], [], [], []) in
+    let r1 : Raw = (st, bytes w.0, [], [], [], [], []) in
+    let r2 : Raw = (st, bytes w.0, bytes w.1, [], [], [], []) in
+    let r3 : Raw = (st, bytes w.0, bytes w.1, bytes w.2, [], [], []) in
+    let r4 : Raw = (st, bytes w.0, bytes w.1, bytes w.2, bytes w.3, [], []) in
+    let r5 : Raw = (st, bytes w.0, bytes w.1, bytes w.2, bytes w.3, bytes w.4, []) in
+    rw (add_id w.0 _ r0 h.0, add_kind w.1 _ r1 h.1, add_progress w.2 _ r2 h.2,
+        add_app w.3 _ r3 h.3, add_title w.4 _ r4 h.4, add_msg w.5 [] r5 h.5)
+
+abbrev empty : Raw
+empty = ([], [], [], [], [], [], [])
+
+add_state : (st : Bytes) → Value st →
+    apply empty ([ 115, 116, 97, 116, 101, 61 ] ++ st) ≡ Ok (st, [], [], [], [], [], [])
+add_state st h = grind (trim st h, h)
+
+pub collect_report : (r : Report) → s.admissible r →
+    s.collect (s.serialize [] (s.fields r)) ≡ Ok (raw (tok.state r.state) (s.slots r))
+collect_report r h =
+    ap s.collect (s.serialize_body r) ∙
+    walk_pieces ([ 115, 116, 97, 116, 101, 61 ] ++ (tok.state r.state ++ wire.extras (s.slots r))) [] (Ok empty) ∙
+    rw (
+        wire.prepend (tok.state r.state) (wire.extras (s.slots r)) (s.state_clean r.state),
+        wire.split_extras (s.slots r) (s.separated_fields r h), append-nil,
+        add_state (tok.state r.state) (state_value r.state).0, pairs _ _ (good r h))
