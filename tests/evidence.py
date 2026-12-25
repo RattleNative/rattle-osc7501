@@ -61,3 +61,16 @@ def verify(path, commit):
         if info["sha256"]["status"] != info["sha256"]["status.verdict"]:
             raise ValueError("Executable differs from verdict")
         return info
+
+
+def compare(first, second, commit):
+    """Compare verified build inputs and outputs independently of ZIP metadata."""
+    left, right = (verify(path, commit) for path in (first, second))
+    inputs = [key for key in ("rattle", "compiler_sha256", "bazel_sha256")
+              if left[key] != right[key]]
+    if inputs:
+        raise ValueError("Different build inputs: " + ", ".join(inputs))
+    changed = [name for name in FILES if left["sha256"][name] != right["sha256"][name]]
+    if changed:
+        raise ValueError("Different native outputs: " + ", ".join(changed))
+    return left["sha256"]

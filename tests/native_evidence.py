@@ -22,8 +22,16 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--export", type=Path, help="save verified native artifacts to a ZIP")
     mode.add_argument("--verify", type=Path, help="check a ZIP against HEAD without executing it")
+    mode.add_argument("--compare", nargs=2, type=Path, metavar=("FIRST", "SECOND"),
+                      help="verify two builds of HEAD and compare all native artifacts")
     options = parser.parse_args()
     os.chdir(ROOT)
+    if options.compare:
+        hashes = evidence.compare(*options.compare, evidence.revision())
+        print("### Reproduced native outputs")
+        for name, digest in hashes.items():
+            print(f"- `{name}` matches SHA-256 `{digest}`")
+        return
     if options.verify:
         print(json.dumps(evidence.verify(options.verify, evidence.revision()), indent=2))
         return
