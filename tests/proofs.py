@@ -36,6 +36,25 @@ if __name__ == "__main__":
         reject("src/store.rs", constructor,
                constructor + "\n        if capacity == 11 { " + invalid + " }",
                "`store-impl-Store-new` has goals")
+    reject("src/parser.rt", "b == sep", "b != sep", "`parser-first` has goals")
+    reject("src/parser.rt", "k.len() > 16", "k.len() > 17", "`parser-field` has goals")
+    reject("src/parser.rt", "raw.msg = val", "raw.title = val", "`parser-assign` has goals")
+    reject("src/parser.rt", "apply(raw, rest)", "Ok(raw)", "`parser-collect` has goals")
+    reject("src/text.rt", "b <= 159", "b < 159", "`text-single_line` has goals")
+    reject("src/text.rt", "Err(_) => None", "Err(_) => Some(String::new())",
+           "`text-utf8` has goals")
+    reject("src/caps.rt", "list(caps, true, val)", "list(caps, false, val)",
+           "`caps-apply` has goals")
+    reject("src/decode.rt", "MAX_TITLE, Error::Title", "MAX_TITLE, Error::Message",
+           "`decode-report` has goals")
+    reject("src/decode.rt", "body.len() > end", "body.len() >= end",
+           "`decode-decode_body` has goals")
+    reject("src/decode.rt", "direction)?, end", "direction)?, Terminator::St",
+           "`decode-decode` has goals")
+    reject("src/encode.rt", "frame(r, end)", "frame(r, Terminator::Bel)",
+           "`encode-encode` has goals")
+    reject("proofs/Roundtrip.antt", "Ok (MakeReport r, end))", "Ok (MakeReport r, St))",
+           "public_roundtrip r end h")
     reject("src/wire.rt", "saturating_sub(2)", "saturating_sub(3)", "`wire-unframe` has goals")
     reject("src/wire.rt", "b\":title=\"", "b\":msg=\"", "`wire-title` has goals")
     reject("specs/Wire.antt", "eqb b 105", "eqb b 106", "collect_id (Some xs)")
