@@ -144,3 +144,39 @@ assert.equal(terminal.decodeBody('?bad:state=done').report.state, 'done')
 assert.throws(() => program.decodeBody('?bad:state=done'), { code: 'Framing' })
 assert.deepEqual(terminal.featureProbe(), new TextEncoder().encode('\x1b]7501;?\x1b\\\x1b[c'))
 assert.deepEqual(terminal.featureProbe('bel'), new TextEncoder().encode('\x1b]7501;?\x07\x1b[c'))
+
+// Exercise the exported ABI directly, including inputs the JS wrapper rejects.
+const { exports: bridge } = await WebAssembly.instantiate(module)
+function raw(operation, input, arg = 0) {
+  const data = Buffer.from(input)
+  const ptr = bridge.reserve(data.length)
+  assert.notEqual(ptr, 0)
+  new Uint8Array(bridge.memory.buffer, ptr, data.length).set(data)
+  const result = operation(arg)
+  return JSON.parse(Buffer.from(bridge.memory.buffer, result, bridge.response_len()).toString())
+}
+const request = value => raw(bridge.request, JSON.stringify(value))
+assert.equal(bridge.response_len(), 0)
+assert.deepEqual(request({ init: [false, 64, false] }), { ok: null })
+assert.deepEqual(request({ apply: { report: { state: 'done', app: 'task' } } }), { ok: null })
+assert.deepEqual(raw(bridge.feed, '\x1b]75'), { ok: [] })
+for (const input of ['', '{', [0xff], 'null', '{"init":[false,64]}', '{"unknown":true}']) {
+  assert.deepEqual(raw(bridge.request, input), { error: 'Input' })
+}
+assert.equal(raw(bridge.request, '"records"'.padEnd(65536)).ok[0].app, 'task')
+assert.equal(bridge.reserve(65537), 0)
+assert.equal(request({ get: null }).ok.app, 'task')
+assert.deepEqual(raw(bridge.feed, '01;?\x07'), { ok: [{ message: 'query', terminator: 'bel' }] })
+assert.deepEqual(raw(bridge.decode, '?'), { error: 'Framing' })
+const exact = '?'.padEnd(4088)
+assert.deepEqual(raw(bridge.decode_body, exact, 1), { ok: 'query' })
+assert.deepEqual(raw(bridge.decode_body, exact, 0), { error: 'Limit' })
+assert.deepEqual(raw(bridge.feed, [0xff, 0]), { ok: [{ bytes: [255, 0] }] })
+assert.deepEqual(raw(bridge.feed, '\x1b]75'), { ok: [] })
+assert.deepEqual(request({ init: [true, 256, true] }), { ok: null })
+assert.deepEqual(request('finish'), { ok: [] })
+assert.deepEqual(request('records'), { ok: [] })
+assert.deepEqual(raw(bridge.decode, '\x1b]7501;?\x07'), {
+  ok: { message: { reply: defaults }, terminator: 'bel' },
+})
+console.log('Wasm ABI passed request boundaries, error recovery and session reset')
