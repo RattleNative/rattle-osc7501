@@ -11,15 +11,21 @@ pub(crate) fn validate_id(id: Option<&str>) -> Result<(), Error> {
     Ok(())
 }
 
-fn valid_text(value: &Option<String>, limit: usize) -> bool {
+fn valid_text(value: &Option<String>, limit: usize) -> bool
+    ensures { result ≡ specs.writable value.now limit }
+{
     match value {
         None => true,
         Some(s) => !s.is_empty() && s.len() <= limit && text::single_line(s),
     }
 }
 
-pub(crate) fn validate(r: &Report) -> Result<(), Error> {
-    validate_id(r.id.as_deref())?;
+pub(crate) fn validate(r: &Report) -> Result<(), Error>
+    ensures { elim result [ Ok _ ↦ None | Err e ↦ Some e ] ≡ specs.validation r.now }
+{
+    if let Some(id) = &r.id {
+        if !valid_id(id.as_bytes()) { return Err(Error::Id); }
+    }
     if let Some(app) = &r.app {
         if !valid_app(app.as_bytes()) {
             return Err(Error::App);
@@ -48,7 +54,9 @@ fn field(out: &mut Vec<u8>, key: &[u8], value: &str) {
 }
 
 /// Return one complete frame. No bytes are written to a terminal.
-pub fn encode(message: &Message, end: Terminator) -> Result<Vec<u8>, Error> {
+pub fn encode(message: &Message, end: Terminator) -> Result<Vec<u8>, Error>
+    ensures { specs.encoding message.now end result }
+{
     let out = match message {
         Message::Report(r) => {
             validate(r)?;

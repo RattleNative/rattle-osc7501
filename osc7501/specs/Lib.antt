@@ -1,3 +1,4 @@
+from Rattle.osc7501.types use Kind as BadKind, Progress, App
 from Rattle.osc7501.types use decode-Direction as Direction, ToTerminal, ToProgram, Query, Framing
 from Rattle.osc7501.types use model-Capabilities as Caps, Reply
 from Rattle.osc7501.types use model-Message as Msg, Report as MakeReport, Clear, State as BadState, Title, Message as BadMessage
@@ -506,3 +507,29 @@ decode_body body end dir =
 abbrev pub decode : wire.Bytes → Direction → Result (Msg × Terminator) model-Error
 decode frame dir = elim (unframe frame) [ None ↦ Err Framing | Some p ↦
     elim (decode_body p.0 p.1 dir) [ Err e ↦ Err e | Ok message ↦ Ok (message, p.1) ] ]
+
+-- The strict encoder checks fields before serialization.
+abbrev pub writable : Field → ℕ → Bool
+writable None n = true
+writable (Some xs) n = ltb 0 (length xs) && leb (length xs) n && line false xs
+
+abbrev pub validation : Report → Option model-Error
+validation r =
+    cond (elim r.id [ None ↦ false | Some xs ↦ not (valid xs) ]) (Some Id)
+    (cond (elim r.app [ None ↦ false | Some xs ↦ not (valid_app xs) ]) (Some App)
+    (cond (elim r.kind [ None ↦ false | Some _ ↦ not (tokens.allows_kind r.state) ]) (Some BadKind)
+    (cond (elim r.progress [ None ↦ false | Some n ↦ ltb 100 n || not (tokens.allows_progress r.state) ]) (Some Progress)
+    (cond (not (writable r.title 192)) (Some Title)
+    (cond (not (writable r.msg 2048)) (Some BadMessage) None)))))
+
+abbrev pub encode_report : Report → Terminator → Result wire.Bytes model-Error
+encode_report r end =
+    let out = framed (serialize [] (fields r)) end in
+    elim (validation r) [ Some e ↦ Err e | None ↦
+        cond (ltb 4096 (length out)) (Err Limit) (Ok out) ]
+
+abbrev pub encoding : Msg → Terminator → Result wire.Bytes model-Error → Type 0
+encoding (MakeReport r) end result = result ≡ encode_report r end
+encoding (Clear _) _ _ = ⊤
+encoding Query _ _ = ⊤
+encoding (Reply _) _ _ = ⊤
