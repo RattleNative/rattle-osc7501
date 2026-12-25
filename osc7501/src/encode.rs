@@ -47,38 +47,14 @@ fn field(out: &mut Vec<u8>, key: &[u8], value: &str) {
     out.extend_from_slice(value.as_bytes());
 }
 
-fn report(out: &mut Vec<u8>, r: &Report) -> Result<(), Error> {
-    validate(r)?;
-    field(out, b"state=", r.state.name());
-    if let Some(s) = &r.id {
-        field(out, b":id=", s);
-    }
-    if let Some(k) = r.kind {
-        field(out, b":kind=", k.name());
-    }
-    if let Some(p) = r.progress {
-        out.extend_from_slice(b":progress=");
-        out.extend_from_slice(&crate::print_percent(p));
-    }
-    if let Some(s) = &r.app {
-        field(out, b":app=", s);
-    }
-    if let Some(s) = &r.title {
-        out.extend_from_slice(b":title=");
-        text::append(out, s.as_bytes());
-    }
-    if let Some(s) = &r.msg {
-        out.extend_from_slice(b":msg=");
-        text::append(out, s.as_bytes());
-    }
-    Ok(())
-}
-
 /// Return one complete frame. No bytes are written to a terminal.
 pub fn encode(message: &Message, end: Terminator) -> Result<Vec<u8>, Error> {
     let mut out = PREFIX.to_vec();
     match message {
-        Message::Report(r) => report(&mut out, r)?,
+        Message::Report(r) => {
+            validate(r)?;
+            crate::wire::report(&mut out, r);
+        }
         Message::Clear(id) => {
             validate_id(id.as_deref())?;
             out.extend_from_slice(b"state=clear");

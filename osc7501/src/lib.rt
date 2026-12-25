@@ -15,6 +15,7 @@ mod scan;
 mod store;
 mod text;
 mod tokens;
+mod wire;
 
 pub use decode::{decode, decode_body, Direction};
 pub use encode::{encode, feature_probe};

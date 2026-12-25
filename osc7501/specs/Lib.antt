@@ -166,3 +166,16 @@ report_roundtrip r h =
         text_roundtrip 2048 r.msg h.5, id_field r.id h.0,
         checked_field valid_app r.app h.1, kind_field r.state r.kind h.2,
         progress_field r.state r.progress h.3)
+
+abbrev pub suffix : List ℕ → Field → List ℕ
+suffix _ None = []
+suffix key (Some value) = 58 ∷ (key ++ (61 ∷ value))
+
+abbrev pub serialize : List ℕ → (List ℕ × Field × Field × Field × Field × Field × Field) → List ℕ
+serialize start w = (((((((start ++ [ 115, 116, 97, 116, 101, 61 ]) ++ w.0)
+    ++ suffix [ 105, 100 ] w.1)
+    ++ suffix [ 107, 105, 110, 100 ] w.2)
+    ++ suffix [ 112, 114, 111, 103, 114, 101, 115, 115 ] w.3)
+    ++ suffix [ 97, 112, 112 ] w.4)
+    ++ suffix [ 116, 105, 116, 108, 101 ] w.5)
+    ++ suffix [ 109, 115, 103 ] w.6

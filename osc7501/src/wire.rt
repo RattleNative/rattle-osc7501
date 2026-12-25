@@ -1,0 +1,76 @@
+//! Canonical report serialization after validating the public input.
+use crate::{Report, text};
+
+#[total]
+pub(crate) fn report(out: &mut Vec<u8>, r: &Report)
+    ensures { out.new ≡ specs.serialize out.old (specs.fields r.now) }
+{
+    out.extend_from_slice(b"state=");
+    out.extend_from_slice(r.state.name().as_bytes());
+    id(out, r);
+    kind(out, r);
+    progress(out, r);
+    app(out, r);
+    title(out, r);
+    msg(out, r);
+}
+
+#[total]
+fn id(out: &mut Vec<u8>, r: &Report)
+    ensures { out.new ≡ out.old ++ specs.suffix [ 105, 100 ] (specs.fields r.now).1 }
+{
+    if let Some(s) = &r.id {
+        out.extend_from_slice(b":id=");
+        out.extend_from_slice(s.as_bytes());
+    }
+}
+
+#[total]
+fn kind(out: &mut Vec<u8>, r: &Report)
+    ensures { out.new ≡ out.old ++ specs.suffix [ 107, 105, 110, 100 ] (specs.fields r.now).2 }
+{
+    if let Some(k) = r.kind {
+        out.extend_from_slice(b":kind=");
+        out.extend_from_slice(k.name().as_bytes());
+    }
+}
+
+#[total]
+fn progress(out: &mut Vec<u8>, r: &Report)
+    ensures { out.new ≡ out.old ++ specs.suffix [ 112, 114, 111, 103, 114, 101, 115, 115 ] (specs.fields r.now).3 }
+{
+    if let Some(p) = r.progress {
+        out.extend_from_slice(b":progress=");
+        out.extend_from_slice(&crate::print_percent(p));
+    }
+}
+
+#[total]
+fn app(out: &mut Vec<u8>, r: &Report)
+    ensures { out.new ≡ out.old ++ specs.suffix [ 97, 112, 112 ] (specs.fields r.now).4 }
+{
+    if let Some(s) = &r.app {
+        out.extend_from_slice(b":app=");
+        out.extend_from_slice(s.as_bytes());
+    }
+}
+
+#[total]
+fn title(out: &mut Vec<u8>, r: &Report)
+    ensures { out.new ≡ out.old ++ specs.suffix [ 116, 105, 116, 108, 101 ] (specs.fields r.now).5 }
+{
+    if let Some(s) = &r.title {
+        out.extend_from_slice(b":title=");
+        text::append(out, s.as_bytes());
+    }
+}
+
+#[total]
+fn msg(out: &mut Vec<u8>, r: &Report)
+    ensures { out.new ≡ out.old ++ specs.suffix [ 109, 115, 103 ] (specs.fields r.now).6 }
+{
+    if let Some(s) = &r.msg {
+        out.extend_from_slice(b":msg=");
+        text::append(out, s.as_bytes());
+    }
+}
