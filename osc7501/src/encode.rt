@@ -2,7 +2,9 @@
 use crate::model::*;
 use crate::{text, valid_app, valid_id};
 
-pub(crate) fn validate_id(id: Option<&str>) -> Result<(), Error> {
+pub(crate) fn validate_id(id: Option<&str>) -> Result<(), Error>
+    ensures { elim result [ Ok _ ↦ specs.bad_id (elim id [ None ↦ None | Some s ↦ Some s.now ]) ≡ false | Err e ↦ (e ≡ specs.id_error) × (specs.bad_id (elim id [ None ↦ None | Some s ↦ Some s.now ]) ≡ true) ] }
+{
     if let Some(path) = id {
         if !valid_id(path.as_bytes()) {
             return Err(Error::Id);

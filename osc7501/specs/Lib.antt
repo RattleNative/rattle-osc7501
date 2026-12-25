@@ -622,3 +622,16 @@ pending events bytes = normalize events ++ octets bytes
 
 abbrev pub feed : Scanner → wire.Bytes → stream.Machine × List Output
 feed s xs = stream.run (decoded_event s.direction) (machine s) xs
+
+-- Validation errors take precedence over defensive capacity and slot checks.
+abbrev pub replace_error : List Report → ℕ → Option ℕ → Report → Option model-Error
+replace_error rows cap slot r =
+    elim (validation r) [ Some e ↦ Some e | None ↦
+    cond (ltb cap 64 || ltb 256 cap || ltb cap (length rows) ||
+        elim slot [ None ↦ false | Some i ↦ leb (length rows) i ]) (Some Limit) None ]
+
+abbrev pub location : List Report → Report → Option ℕ
+location rows r = store.find subtree rows (store.address r.id) 0
+
+abbrev pub put_error : List Report → ℕ → Report → Option model-Error
+put_error rows cap r = replace_error rows cap (location rows r) r

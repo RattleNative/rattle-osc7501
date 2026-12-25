@@ -2,6 +2,7 @@
 use crate::{Report, Error};
 
 pub(crate) fn put(rows: &mut Vec<Report>, cap: usize, report: Report) -> Result<(), Error>
+    ensures error { elim result [ Ok _ ↦ None | Err e ↦ Some e ] ≡ specs.put_error rows.old cap report }
     ensures atomic { elim result [ Err _ ↦ rows.new ≡ rows.old | Ok _ ↦ ⊤ ] }
     ensures bound { elim result [ Err _ ↦ ⊤ | Ok _ ↦ (length rows.new ≤ cap) × (cap ≤ 256) ] }
     ensures update { elim result [ Err _ ↦ ⊤ | Ok _ ↦ rows.new ≡ specs.updated rows.old cap (specs.store.find specs.subtree rows.old (specs.store.address report.id) 0) report ] }
@@ -11,6 +12,7 @@ pub(crate) fn put(rows: &mut Vec<Report>, cap: usize, report: Report) -> Result<
 }
 
 fn replace(rows: &mut Vec<Report>, cap: usize, slot: Option<usize>, report: Report) -> Result<(), Error>
+    ensures error { elim result [ Ok _ ↦ None | Err e ↦ Some e ] ≡ specs.replace_error rows.old cap slot report }
     ensures atomic { elim result [ Err _ ↦ rows.new ≡ rows.old | Ok _ ↦ ⊤ ] }
     ensures bound { elim result [ Err _ ↦ ⊤ | Ok _ ↦ (length rows.new ≤ cap) × (cap ≤ 256) ] }
     ensures update { elim result [ Err _ ↦ ⊤ | Ok _ ↦ rows.new ≡ specs.updated rows.old cap slot report ] }
