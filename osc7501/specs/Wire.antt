@@ -1,0 +1,139 @@
+-- Split on colon only. An '=' inside a Base64 value belongs to that value.
+from RattleGenerated.Prelude use ◌&&◌, Bool, List, ℕ, [], ◌∷◌, ◌++◌, ◌≡◌, cond, eqb,
+    false, true, refl, ⊤, Option, None, Some, length, take, drop
+from std.List use append_assoc, append-nil
+from Rattle.osc7501.specs.Tokens use same
+
+abbrev pub Bytes : Type 0
+Bytes = List ℕ
+
+abbrev pub Clean : Bytes → Type 0
+Clean [] = ⊤
+Clean (b ∷ xs) = (eqb b 58 ≡ false) × Clean xs
+
+abbrev pub pieces : Bytes → Bytes × List Bytes
+pieces [] = ([], [])
+pieces (b ∷ tail) =
+    let p = pieces tail in
+    cond (eqb b 58) ([], p.0 ∷ p.1) (b ∷ p.0, p.1)
+
+pub prepend : (xs tail : Bytes) → Clean xs →
+    pieces (xs ++ tail) ≡ (xs ++ (pieces tail).0, (pieces tail).1)
+prepend [] tail _ = refl
+prepend (x ∷ xs) tail h = rw (h.0, prepend xs tail h.1)
+
+abbrev pub suffix : Bytes → Option Bytes → Bytes
+suffix _ None = []
+suffix key (Some value) = 58 ∷ (key ++ (61 ∷ value))
+
+abbrev pub pair : Bytes → Option Bytes → List Bytes → List Bytes
+pair _ None rest = rest
+pair key (Some value) rest = (key ++ (61 ∷ value)) ∷ rest
+
+pub split_pair : (key : Bytes) (value : Option Bytes) →
+    {tail : Bytes} → {rest : List Bytes} →
+    Clean key → (elim value [ None ↦ ⊤ | Some xs ↦ Clean xs ]) →
+    pieces tail ≡ ([], rest) →
+    pieces (suffix key value ++ tail) ≡ ([], pair key value rest)
+split_pair key None _ _ h = h
+split_pair key (Some xs) {tail} {rest} ck cv h =
+    rw (append_assoc key (61 ∷ xs) tail, prepend key ((61 ∷ xs) ++ tail) ck, prepend xs tail cv, h, append-nil)
+
+abbrev pub Slots : Type 0
+Slots = Option Bytes × Option Bytes × Option Bytes × Option Bytes × Option Bytes × Option Bytes
+
+-- Compare the complete key and '='. The six canonical names have distinct initials.
+abbrev pub insert : Bytes → Slots → Slots
+insert [] r = r
+insert (b ∷ rest) r =
+    cond (eqb b 105 && same (take 2 rest) [ 100, 61 ]) (Some (drop 2 rest), r.1, r.2, r.3, r.4, r.5)
+    (cond (eqb b 107 && same (take 4 rest) [ 105, 110, 100, 61 ]) (r.0, Some (drop 4 rest), r.2, r.3, r.4, r.5)
+    (cond (eqb b 112 && same (take 8 rest) [ 114, 111, 103, 114, 101, 115, 115, 61 ]) (r.0, r.1, Some (drop 8 rest), r.3, r.4, r.5)
+    (cond (eqb b 97 && same (take 3 rest) [ 112, 112, 61 ]) (r.0, r.1, r.2, Some (drop 3 rest), r.4, r.5)
+    (cond (eqb b 116 && same (take 5 rest) [ 105, 116, 108, 101, 61 ]) (r.0, r.1, r.2, r.3, Some (drop 5 rest), r.5)
+    (cond (eqb b 109 && same (take 3 rest) [ 115, 103, 61 ]) (r.0, r.1, r.2, r.3, r.4, Some (drop 3 rest)) r)))))
+
+abbrev pub collect : List Bytes → Slots → Slots
+collect [] r = r
+collect (p ∷ ps) r = collect ps (insert p r)
+-- Fixed key bytes, without the delimiters.
+abbrev pub id_key : Bytes
+id_key = [ 105, 100 ]
+abbrev pub kind_key : Bytes
+kind_key = [ 107, 105, 110, 100 ]
+abbrev pub progress_key : Bytes
+progress_key = [ 112, 114, 111, 103, 114, 101, 115, 115 ]
+abbrev pub app_key : Bytes
+app_key = [ 97, 112, 112 ]
+abbrev pub title_key : Bytes
+title_key = [ 116, 105, 116, 108, 101 ]
+abbrev pub msg_key : Bytes
+msg_key = [ 109, 115, 103 ]
+
+pub collect_id : (v : Option Bytes) (ps : List Bytes) (r : Slots) →
+    collect (pair id_key v ps) (None, None, None, None, None, None) ≡
+    collect ps (v, None, None, None, None, None)
+collect_id None ps r = refl
+collect_id (Some xs) ps r = refl
+
+pub collect_kind : (v : Option Bytes) (ps : List Bytes) (r : Slots) →
+    collect (pair kind_key v ps) (r.0, None, None, None, None, None) ≡
+    collect ps (r.0, v, None, None, None, None)
+collect_kind None ps r = refl
+collect_kind (Some xs) ps r = refl
+
+pub collect_progress : (v : Option Bytes) (ps : List Bytes) (r : Slots) →
+    collect (pair progress_key v ps) (r.0, r.1, None, None, None, None) ≡
+    collect ps (r.0, r.1, v, None, None, None)
+collect_progress None ps r = refl
+collect_progress (Some xs) ps r = refl
+
+pub collect_app : (v : Option Bytes) (ps : List Bytes) (r : Slots) →
+    collect (pair app_key v ps) (r.0, r.1, r.2, None, None, None) ≡
+    collect ps (r.0, r.1, r.2, v, None, None)
+collect_app None ps r = refl
+collect_app (Some xs) ps r = refl
+
+pub collect_title : (v : Option Bytes) (ps : List Bytes) (r : Slots) →
+    collect (pair title_key v ps) (r.0, r.1, r.2, r.3, None, None) ≡
+    collect ps (r.0, r.1, r.2, r.3, v, None)
+collect_title None ps r = refl
+collect_title (Some xs) ps r = refl
+
+pub collect_msg : (v : Option Bytes) (ps : List Bytes) (r : Slots) →
+    collect (pair msg_key v ps) (r.0, r.1, r.2, r.3, r.4, None) ≡
+    collect ps (r.0, r.1, r.2, r.3, r.4, v)
+collect_msg None ps r = refl
+collect_msg (Some xs) ps r = refl
+
+abbrev pub extras : Slots → Bytes
+extras r = suffix id_key r.0 ++ (suffix kind_key r.1 ++ (suffix progress_key r.2 ++
+    (suffix app_key r.3 ++ (suffix title_key r.4 ++ (suffix msg_key r.5 ++ [])))))
+
+abbrev pub pairs : Slots → List Bytes
+pairs r = pair id_key r.0 (pair kind_key r.1 (pair progress_key r.2
+    (pair app_key r.3 (pair title_key r.4 (pair msg_key r.5 [])))))
+
+abbrev pub safe : Option Bytes → Type 0
+safe None = ⊤
+safe (Some xs) = Clean xs
+
+abbrev pub separated : Slots → Type 0
+separated r = safe r.0 × safe r.1 × safe r.2 × safe r.3 × safe r.4 × safe r.5
+
+pub split_extras : (r : Slots) → separated r → pieces (extras r) ≡ ([], pairs r)
+split_extras r h =
+    split_pair id_key r.0 (grind) h.0
+    (split_pair kind_key r.1 (grind) h.1
+    (split_pair progress_key r.2 (grind) h.2
+    (split_pair app_key r.3 (grind) h.3
+    (split_pair title_key r.4 (grind) h.4
+    (split_pair msg_key r.5 {tail = []} {rest = []} (grind) h.5 refl)))))
+
+abbrev pub empty : Slots
+empty = (None, None, None, None, None, None)
+
+pub collect_pairs : (r : Slots) → collect (pairs r) empty ≡ r
+collect_pairs r =
+    rw (collect_id r.0 _ r, collect_kind r.1 _ r, collect_progress r.2 _ r,
+        collect_app r.3 _ r, collect_title r.4 _ r, collect_msg r.5 [] r)

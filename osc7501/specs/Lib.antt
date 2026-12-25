@@ -1,6 +1,10 @@
-from Rattle.osc7501.types use model-Report as Report, model-Kind as Kind, model-State as State
+from std.Path use ap, ◌∙◌
+from std.List use append_assoc, append-nil
+from Rattle.osc7501.types use model-Report as Report, model-Kind as Kind, model-State as State, Idle, Working, Done, Blocked, Error, Permission, Question, Auth
 from RattleGenerated.Prelude use
     Bool, List, ⊤, refl, [], cond, eqb, false, true, leb, length, ltb, ℕ, ◌&&◌, ◌+◌, ◌||◌, ◌∷◌, ◌*◌, ◌-◌, ◌/◌, ◌%◌, ◌≤◌, ◌≡◌, Option, Some, None, take, drop, ◌++◌
+pub mod Wire
+pub use Rattle.osc7501.specs.Wire as wire
 pub mod Tokens
 pub use Rattle.osc7501.specs.Tokens as tokens
 pub mod Stream
@@ -168,8 +172,7 @@ report_roundtrip r h =
         progress_field r.state r.progress h.3)
 
 abbrev pub suffix : List ℕ → Field → List ℕ
-suffix _ None = []
-suffix key (Some value) = 58 ∷ (key ++ (61 ∷ value))
+suffix = wire.suffix
 
 abbrev pub serialize : List ℕ → (List ℕ × Field × Field × Field × Field × Field × Field) → List ℕ
 serialize start w = (((((((start ++ [ 115, 116, 97, 116, 101, 61 ]) ++ w.0)
@@ -204,3 +207,73 @@ pub trim_keep : (xs : List ℕ) (b : ℕ) → space b ≡ false →
     right_trim (xs ++ [ b ]) ≡ xs ++ [ b ]
 trim_keep [] b h = grind
 trim_keep (x ∷ xs) b h = rw (trim_keep xs b h) (grind)
+
+-- A field delimiter cannot be confused with a byte of a valid value.
+pub path_clean : (xs : List ℕ) (d w : ℕ) → path d w xs ≡ true → wire.Clean xs
+path_clean [] _ _ _ = tt
+path_clean (b ∷ xs) d w h =
+    (grind, path_clean xs (cond (eqb b 47) (d + 1) d) (cond (eqb b 47) 0 (w + 1)) (grind))
+
+pub segment_clean : (xs : List ℕ) → segment xs ≡ true → wire.Clean xs
+segment_clean [] _ = tt
+segment_clean (b ∷ xs) h = (grind, segment_clean xs (grind))
+
+pub text_clean : (xs : List ℕ) → wire.Clean (base64.padded xs)
+text_clean [] = tt
+text_clean (a ∷ []) = grind
+text_clean (a ∷ b ∷ []) = grind
+text_clean (a ∷ b ∷ c ∷ xs) = (grind, (grind, (grind, (grind, text_clean xs))))
+
+pub state_clean : (s : State) → wire.Clean (tokens.state s)
+state_clean Idle = grind
+state_clean Working = grind
+state_clean Done = grind
+state_clean Blocked = grind
+state_clean Error = grind
+
+pub kind_clean : (k : Option Kind) → wire.safe (optional tokens.kind k)
+kind_clean None = tt
+kind_clean (Some Permission) = grind
+kind_clean (Some Question) = grind
+kind_clean (Some Auth) = grind
+
+pub progress_clean : (p : Option ℕ) → wire.safe (optional printed p)
+progress_clean None = tt
+progress_clean (Some n) = grind
+
+pub id_clean : (x : Field) → present (λ xs. valid xs ≡ true) x → wire.safe x
+id_clean None _ = tt
+id_clean (Some xs) h = path_clean xs 1 0 (grind)
+
+pub app_clean : (x : Field) → present (λ xs. valid_app xs ≡ true) x → wire.safe x
+app_clean None _ = tt
+app_clean (Some xs) h = segment_clean xs (grind)
+
+pub encoded_clean : (x : Field) → wire.safe (optional base64.padded x)
+encoded_clean None = tt
+encoded_clean (Some xs) = text_clean xs
+
+abbrev pub slots : Report → wire.Slots
+slots r = let w = fields r in (w.1, w.2, w.3, w.4, w.5, w.6)
+
+pub separated_fields : (r : Report) → admissible r → wire.separated (slots r)
+separated_fields r h = (id_clean r.id h.0, kind_clean r.kind, progress_clean r.progress,
+    app_clean r.app h.1, encoded_clean r.title, encoded_clean r.msg)
+
+abbrev pub parse_canonical : List ℕ → Option Report
+parse_canonical xs =
+    let p = wire.pieces xs in let w = wire.collect p.1 wire.empty in
+    cond (tokens.same (take 6 p.0) [ 115, 116, 97, 116, 101, 61 ])
+        (read_fields (drop 6 p.0, w.0, w.1, w.2, w.3, w.4, w.5)) None
+
+pub serialize_body : (r : Report) →
+    serialize [] (fields r) ≡ [ 115, 116, 97, 116, 101, 61 ] ++ (tokens.state r.state ++ wire.extras (slots r))
+serialize_body r = rw (append-nil, append_assoc, append_assoc, append_assoc, append_assoc, append_assoc)
+
+pub body_roundtrip : (r : Report) → admissible r →
+    parse_canonical (serialize [] (fields r)) ≡ Some r
+body_roundtrip r h =
+    ap parse_canonical (serialize_body r) ∙
+    rw (wire.prepend (tokens.state r.state) (wire.extras (slots r)) (state_clean r.state),
+        wire.split_extras (slots r) (separated_fields r h), append-nil, wire.collect_pairs (slots r))
+        (report_roundtrip r h)
