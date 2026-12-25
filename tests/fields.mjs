@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs'
 
 import { createFields } from '../wasm/fields.mjs'
 
-const { validId, inSubtree, progress } = await createFields(readFileSync('build/osc7501.wasm'))
+const helpers = await createFields(readFileSync('build/osc7501.wasm'))
+assert.deepEqual(Object.keys(helpers).sort(), ['inSubtree', 'progress', 'validId'])
+const { validId, inSubtree, progress } = helpers
 
 // Compare against the path grammar using a separate implementation.
 let checked = 0
