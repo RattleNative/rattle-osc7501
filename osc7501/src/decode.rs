@@ -10,11 +10,11 @@ pub enum Direction {
 }
 
 fn field(pair: &[u8], is_report: bool) -> Result<Option<(&[u8], &[u8])>, Error> {
-    let Some(eq) = pair.iter().position(|b| *b == b'=') else {
+    let (k, Some(v)) = crate::parser::split(pair, b'=') else {
         return Ok(None);
     };
-    let k = trim(&pair[..eq]);
-    let v = trim(&pair[eq + 1..]);
+    let k = trim(k);
+    let v = trim(v);
     if k.len() > 16 {
         return Err(Error::Limit);
     }
@@ -125,7 +125,7 @@ pub fn decode_body(body: &[u8], end: Terminator, direction: Direction) -> Result
     if !crate::parser::intact(body) {
         return Err(Error::Framing);
     }
-    let feature = trim(body.split(|b| *b == b':').next().unwrap_or_default()) == b"?";
+    let feature = trim(crate::parser::split(body, b':').0) == b"?";
     match direction {
         Direction::ToProgram => {
             if !feature {

@@ -450,3 +450,17 @@ fn decoder_byte_classes()
         assert_eq!(crate::parser::intact(&input), !matches!(b, 7 | 24 | 26 | 27));
     }
 }
+
+#[test]
+#[partial]
+fn first_delimiter_preserves_padding_and_empty_values()
+{
+    for input in ["", "=", "==", "msg=YQ==", ":a::", "a=:=", "missing"] {
+        for sep in [b'=', b':'] {
+            let (key, rest) = crate::parser::split(input.as_bytes(), sep);
+            let mut parts = input.as_bytes().splitn(2, |b| *b == sep);
+            assert_eq!(Some(key), parts.next());
+            assert_eq!(rest, parts.next());
+        }
+    }
+}

@@ -348,3 +348,12 @@ value_bytes (b ∷ xs) = (allowed b || eqb b 44 || eqb b 47 || eqb b 61) && valu
 abbrev pub intact : List ℕ → Bool
 intact [] = true
 intact (b ∷ xs) = cond (eqb b 7 || eqb b 24 || eqb b 26 || eqb b 27) false (intact xs)
+
+abbrev pub first : List ℕ → ℕ → ℕ → ℕ
+first [] sep i = i
+first (b ∷ xs) sep i = cond (eqb b sep) i (first xs sep (i + 1))
+
+abbrev pub split : List ℕ → ℕ → List ℕ × Option (List ℕ)
+split xs sep =
+    let n = first xs sep 0 in let rest = drop n xs in
+    (take n xs, cond (eqb (length rest) 0) None (Some (drop 1 rest)))

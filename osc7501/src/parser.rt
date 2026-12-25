@@ -25,3 +25,24 @@ pub(crate) fn intact(input: &[u8]) -> bool
     }
     true
 }
+
+/// A missing delimiter leaves the entire input in the first slice.
+pub(crate) fn first(input: &[u8], sep: u8) -> usize
+    ensures { result ≡ specs.first input.now sep 0 }
+    ensures bound { result ≤ length input.now }
+{
+    let mut i = 0usize;
+    for &b in input {
+        if b == sep { return i; }
+        i += 1;
+    }
+    i
+}
+
+pub(crate) fn split(input: &[u8], sep: u8) -> (&[u8], Option<&[u8]>)
+    ensures { (result.0.now, elim result.1 [ None ↦ None | Some s ↦ Some s.now ]) ≡ specs.split input.now sep }
+{
+    let (left, right) = input.split_at(first(input, sep));
+    if right.is_empty() { return (left, None); }
+    (left, Some(right.split_at(1).1))
+}
