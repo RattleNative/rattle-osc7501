@@ -21,3 +21,6 @@ jobs:
           tests/coverage.sh
           echo '### Rust compatibility build' >> "$GITHUB_STEP_SUMMARY"
           sed 's/^/    /' build/coverage/report.txt >> "$GITHUB_STEP_SUMMARY"
+          tests/bridge-coverage.sh
+          echo '### Rust bridge on the host' >> "$GITHUB_STEP_SUMMARY"
+          sed 's/^/    /' build/bridge-coverage/report.txt >> "$GITHUB_STEP_SUMMARY"
