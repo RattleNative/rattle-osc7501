@@ -37,10 +37,11 @@ For a new protocol revision, document the behavior that changes and keep a fixtu
 ## Release evidence and external status
 
 - [ ] Verify the tagged archives, checksums and native evidence using the [release guide](RELEASING.md).
-- [ ] Record which versions the [public registry](https://github.com/papaonlegs/rattle-registry/tree/main/modules/rattle_osc7501) serves. Verify public resolution separately from the temporary registry test.
+- [x] Record which versions the [public registry](https://github.com/papaonlegs/rattle-registry/tree/main/modules/rattle_osc7501) serves. Verify public resolution separately from the temporary registry test.
 - [ ] Record any [independent review](https://madewithrattle.com/p/rattle-osc7501) with its exact revision and scope. Keep external assessments separate from CI results.
 
 ## Evidence for the current pre-release
 
 - [v0.12.0](https://github.com/RattleNative/rattle-osc7501/releases/tag/v0.12.0) has [tag CI](https://github.com/RattleNative/rattle-osc7501/actions/runs/51732723045), [native evidence](https://github.com/RattleNative/rattle-osc7501/releases/download/v0.12.0/native-evidence.zip) and [checksums](https://github.com/RattleNative/rattle-osc7501/releases/download/v0.12.0/SHA256SUMS). The release uses Bazel 9.3.1 and the Rattle toolchain pinned in the [tag workflow](https://github.com/RattleNative/rattle-osc7501/blob/v0.12.0/.github/workflows/native.yml).
+- On 2026-12-25 the public registry listed 0.9.0 and 0.11.0. A separate Bazel project resolved 0.11.0 through the [public registry](../README.md#use-the-public-registry-for-v0110), checked the upstream URL and integrity and ran the example successfully.
 - [Registry PR #151](https://github.com/papaonlegs/rattle-registry/pull/151) reports an independent rebuild of **v0.11.0** and a byte comparison of its native artifacts. The [v0.12.0 request](https://github.com/papaonlegs/rattle-registry/pull/151#issuecomment-8057873212) is separate. Check the registry version list before relying on public resolution.

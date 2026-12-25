@@ -56,6 +56,18 @@ rattle_binary(
 
 Put your program in `src/main.rs` or `src/main.rt`. Run `../rattle/rattle/build/bazel run //:status` from your project root.
 
+### Use the public registry for v0.11.0
+
+The [community registry](https://github.com/papaonlegs/rattle-registry/tree/main/modules/rattle_osc7501) lists v0.11.0. For that release, keep the Rattle toolchain override, remove the `rattle_osc7501` override and set `bazel_dep(name = "rattle_osc7501", version = "0.11.0")`. Run the example with both registries enabled.
+
+```sh
+../rattle/rattle/build/bazel run \
+  --registry=https://raw.githubusercontent.com/papaonlegs/rattle-registry/main \
+  --registry=https://bcr.bazel.build //:status
+```
+
+Use the local override above for v0.12.0 until it appears in the registry.
+
 The Native Rattle workflow also [tests the source archive](docs/RELEASING.md#test-the-archive-from-a-separate-bazel-project) from an independent Bazel module on pull requests and pushes to main. It resolves `rattle_osc7501` through a temporary registry and runs the status example.
 
 ## Choose an entry point
@@ -105,7 +117,7 @@ The test suite includes all 185 [termstate vectors](tests/fixtures/README.md), g
 
 ## Compatibility before 1.0
 
-The [Bazel consumer](tests/consumer.py) checks that a separate module can build and run the status example from a source archive. It uses a temporary registry. Public registry availability and independent review are tracked in [issue #1](https://github.com/RattleNative/rattle-osc7501/issues/1).
+The [Bazel consumer](tests/consumer.py) checks that a separate module can build and run the status example from a source archive. It uses a temporary registry. [Registry PR #151](https://github.com/papaonlegs/rattle-registry/pull/151) records the independent v0.11.0 rebuild.
 
 For upgrades, test the public Rattle API and the [JavaScript API](wasm/README.md) against your application. Keep the JavaScript adapter and Wasm binary from the same revision. CI [rebuilds v0.11.0 and v0.12.0 consumers](docs/VERIFICATION.md#previous-release-consumers) against the current public APIs. See the [1.0 readiness checklist](docs/STABILITY.md) for remaining compatibility decisions.
 
