@@ -85,11 +85,11 @@ The native library sets `#![total]`. Rattle checks termination and panic freedom
 
 | Evidence | What it covers |
 |---|---|
-| Implementation contracts | Paths, apps, progress, state and kind tokens, Base64 loops, UTF-8, report encoding, public decoding in both directions, framing, scanner buffering and record operations |
-| Model theorems | Bounded, padded Base64 round trips, public report round trips with BEL and ST and chunk equivalence of normalized raw events through EOF |
+| Implementation contracts | Paths, apps, progress, state and kind tokens, Base64 loops, UTF-8, encoding and decoding all message variants, framing, scanner events and store updates |
+| Model theorems | Bounded, padded Base64 round trips, public codec round trips with BEL and ST, and chunk-independent decoded events and store results through EOF |
 | Runtime tests | Whole wire frames, UTF-8, malformed inputs, scanner event assembly, EOF and Wasm integration |
 
-On this branch, [`encode_decode`](osc7501/proofs/Roundtrip.antt) proves that encoding a printable report succeeds and decoding the resulting frame with `Direction::ToTerminal` returns the original report and terminator. The theorem covers reports. Clears, queries and replies have decoder contracts and runtime round-trip tests. The Wasm compatibility build removes Rattle annotations.
+The [round-trip proofs](osc7501/proofs/Roundtrip.antt) cover printable reports, valid clears and queries sent to a terminal, and capability replies that fit the wire budget sent to a program. The [pipeline proof](osc7501/proofs/Events.antt) shows that processing the same bytes in different chunks preserves the final store when the caller applies successful messages in order and continues after errors. The Wasm compatibility build removes Rattle annotations.
 
 The [native workflow](.github/workflows/native.yml) checks Rattle contracts and AnTT theorems, runs public API tests, verifies that deliberate errors are rejected, and smoke-tests the optimized [benchmark](bench/src/main.rs). Use Bash, Python 3.9+, and the bootstrapped compiler. Set `BAZEL` to override the executable. The tested Bazel version is 9.3.1.
 
