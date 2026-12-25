@@ -48,7 +48,7 @@ fn sample(mut seed: u32) -> Vec<u8> {
     stream
 }
 
-fn trace(data: &[u8], direction: Direction, width: usize, mut seed: u32) -> Vec<Output> {
+pub(super) fn trace(data: &[u8], direction: Direction, width: usize, mut seed: u32) -> Vec<Output> {
     let mut scanner = Scanner::new(direction);
     let mut output = Vec::new();
     let mut bytes = Vec::new();
