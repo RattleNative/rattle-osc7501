@@ -1,3 +1,6 @@
+from Rattle.osc7501.types use store-Store as Table, store-Event as Event, Prompt, ProcessExit, Reset, SoftReset, model-Message as Msg, Report, Query, Reply, Clear, model-Error as Error
+from Rattle.osc7501.crate.proofs.StoreBounds use Operation, run
+from std.Logic use inl, inr
 from Rattle.osc7501.types use model-Report as Row
 use Rattle.osc7501.specs as s
 from RattleGenerated.Prelude use Bool, List, ℕ, [], ◌∷◌, ◌++◌, ◌≡◌, ◌+◌,
@@ -108,3 +111,38 @@ update_unique xs cap r u = rw (update_order xs cap r)
     (grind (remove_index xs r, append_unique (erase xs r) r (clean xs r u).0 (clean xs r u).1,
         oldest (erase xs r) r (clean xs r u).0 (clean xs r u).1))
 
+absent_keep : (p : Row → Bool) (k : List ℕ) (xs : List Row) →
+    absent k xs ≡ true → absent k (s.store.keep p xs) ≡ true
+absent_keep p k [] h = refl
+absent_keep p k (x ∷ xs) h = grind (absent_keep p k xs (grind))
+
+keep_unique : (p : Row → Bool) (xs : List Row) →
+    unique xs ≡ true → unique (s.store.keep p xs) ≡ true
+keep_unique p [] h = refl
+keep_unique p (x ∷ xs) h = grind (absent_keep p (key x) xs (grind), keep_unique p xs (grind))
+
+change_unique : (t : Table) (m : Msg) → unique t.rows ≡ true → unique (s.change t m).rows ≡ true
+change_unique t (Report r) h = update_unique t.rows t.capacity r h
+change_unique t (Clear id) h =
+    keep_unique (λ r. not (s.subtree (key r) (s.store.address id))) t.rows h
+change_unique t Query h = h
+change_unique t (Reply _) h = h
+
+advance_unique : (t : Table) (m : Msg) → unique t.rows ≡ true → unique (s.advance t m).rows ≡ true
+advance_unique t m h = grind (change_unique t m h)
+
+event_unique : (t : Table) (e : Event) → unique t.rows ≡ true → unique (s.lifetime t e).rows ≡ true
+event_unique t SoftReset h = h
+event_unique t Reset h = refl
+event_unique t Prompt h = keep_unique (λ r. s.store.survives t.drop_idle r.state) t.rows h
+event_unique t ProcessExit h = keep_unique (λ r. s.store.survives t.drop_idle r.state) t.rows h
+
+preserve : (t : Table) (ops : List Operation) → unique t.rows ≡ true → unique (run t ops).rows ≡ true
+preserve t [] h = h
+preserve t (inl msg ∷ rest) h = preserve (s.advance t msg) rest (advance_unique t msg h)
+preserve t (inr (inl e) ∷ rest) h = preserve (s.lifetime t e) rest (event_unique t e h)
+preserve t (inr (inr flag) ∷ rest) h = preserve (record t { drop_idle = flag }) rest h
+
+pub store_unique : (cap : ℕ) (ops : List Operation) →
+    unique (run (s.initial cap) ops).rows ≡ true
+store_unique cap ops = preserve (s.initial cap) ops refl
