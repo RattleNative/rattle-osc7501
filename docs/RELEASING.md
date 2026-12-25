@@ -10,9 +10,9 @@ Run from the repository root with Bash, Git, gzip and GNU coreutils. This also
 works for tags created before the workflow was added.
 
 ```bash
-tools/package-source.sh v0.9.0
-cd build/source/v0.9.0
-sha256sum -c rattle_osc7501-0.9.0.tar.gz.sha256
+tools/package-source.sh v0.10.0
+cd build/source/v0.10.0
+sha256sum -c rattle_osc7501-0.10.0.tar.gz.sha256
 ```
 
 The script reads the tagged commit, including both licenses and the test
@@ -26,7 +26,7 @@ ready, run these commands from the repository root.
 
 ```bash
 tools/package-source.sh HEAD
-python3 tests/consumer.py build/source/HEAD/rattle_osc7501-0.9.0.tar.gz
+python3 tests/consumer.py build/source/HEAD/rattle_osc7501-0.10.0.tar.gz
 ```
 
 Pass the tagged tarball instead to check a release candidate. The test creates
@@ -40,29 +40,37 @@ Bazel Central Registry. Set `BAZEL_JOBS` to limit parallelism.
 
 Use the inner `.tar.gz` file from the workflow artifact or the local build.
 Keep the Wasm ZIP and include both files in one `SHA256SUMS` manifest.
-For v0.9.0, run these commands from the output directory above to verify
-the published Wasm ZIP before preparing the combined manifest.
+Build the Wasm ZIP for the same commit. Include the full protocol artifact
+from the WebAssembly job, the compact direct SDK module, both JavaScript
+adapters, the fixtures and test scripts, and dependency licenses. Run both
+test suites from the unpacked ZIP before publishing.
 
 ```bash
-gh release download v0.9.0 -p 'rattle-osc7501-v0.9.0-wasm.zip' -p SHA256SUMS
-sha256sum -c SHA256SUMS
-sha256sum rattle-osc7501-v0.9.0-wasm.zip rattle_osc7501-0.9.0.tar.gz > SHA256SUMS
+node tests/wasm.mjs
+node tests/fields.mjs tests/fixtures/parse.json
+```
+
+From the directory containing both release archives, run the following commands.
+
+```bash
+sha256sum rattle-osc7501-v0.10.0-wasm.zip rattle_osc7501-0.10.0.tar.gz > SHA256SUMS
 sha256sum -c SHA256SUMS
 ```
 
-Attach the tarball and updated manifest to the matching release. Keep the
-published tarball unchanged. Compression tools can produce different bytes
-for the same source tree.
+Attach both archives and the manifest to the matching GitHub pre-release.
+Download the public assets and check the manifest again. Keep the published
+tarball unchanged. Compression tools can produce different bytes for the same
+source tree.
 
 ## Registry integration
 
-For v0.9.0, set `strip_prefix` to `rattle_osc7501-0.9.0` and use the release
+For v0.10.0, set `strip_prefix` to `rattle_osc7501-0.10.0` and use the release
 asset URL for the tarball. Compute Bazel's integrity value from the exact
 file being published.
 
 ```bash
 printf 'sha256-'
-openssl dgst -sha256 -binary rattle_osc7501-0.9.0.tar.gz | openssl base64 -A
+openssl dgst -sha256 -binary rattle_osc7501-0.10.0.tar.gz | openssl base64 -A
 printf '\n'
 ```
 
