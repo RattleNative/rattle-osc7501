@@ -1,0 +1,73 @@
+-- A store keeps the capacity chosen at construction for its entire lifetime.
+from Rattle.osc7501.types use store-Store as Table, store-Event as Event, Prompt,
+    ProcessExit, Reset, SoftReset, model-Report as Row, model-Message as Msg,
+    Report, Query, Reply, Clear, model-Error as Error
+use Rattle.osc7501.specs as s
+from RattleGenerated.Prelude use Bool, List, ℕ, [], ◌∷◌, ◌++◌, ◌≡◌, ◌≤◌, ◌+◌,
+    length, Option, None, Some, take, drop, cond, not, refl
+from native.List use length-append, length-drop, length-take_of_le
+from std.Logic use inl, inr, ◌⊎◌
+
+abbrev pub Bounded : ℕ → Table → Type 0
+Bounded cap t = (t.capacity ≡ cap) × (64 ≤ cap) × (cap ≤ 256) × (length t.rows ≤ cap)
+
+keep_bound : (p : Row → Bool) (xs : List Row) → length (s.store.keep p xs) ≤ length xs
+keep_bound p [] = grind
+keep_bound p (x ∷ xs) = grind (keep_bound p xs)
+
+replace_bound : (xs : List Row) (cap : ℕ) (slot : Option ℕ) (r : Row) →
+    s.replace_error xs cap slot r ≡ None → length (s.updated xs cap slot r) ≤ cap
+replace_bound xs cap None r h = rw (length-append) (grind (length-drop 1 xs))
+replace_bound xs cap (Some i) r h =
+    rw (length-append, length-append, length-take_of_le i xs (grind), length-drop (i + 1) xs) (grind)
+
+accepted : (cap : ℕ) (t : Table) (msg : Msg) → Bounded cap t → s.apply_error t msg ≡ None →
+    Bounded cap (s.change t msg)
+accepted cap t (Report r) h ok =
+    (h.0, h.1, h.2, grind (replace_bound t.rows t.capacity (s.location t.rows r) r ok, h.0))
+accepted cap t (Clear id) h _ =
+    (h.0, h.1, h.2, omega (keep_bound (λ r. not (s.subtree (s.store.address r.id) (s.store.address id))) t.rows, h.3))
+accepted cap t Query h _ = h
+accepted cap t (Reply _) h _ = h
+
+message : (cap : ℕ) (t : Table) (msg : Msg) → Bounded cap t → Bounded cap (s.advance t msg)
+message cap t msg h = outcome (s.apply_error t msg) refl
+    where
+    outcome : (e : Option Error) → s.apply_error t msg ≡ e →
+        Bounded cap (elim e [ None ↦ s.change t msg | Some _ ↦ t ])
+    outcome None ok = accepted cap t msg h ok
+    outcome (Some _) _ = h
+
+event : (cap : ℕ) (t : Table) (e : Event) → Bounded cap t → Bounded cap (s.lifetime t e)
+event cap t SoftReset h = h
+event cap t Reset h = (h.0, h.1, h.2, grind)
+event cap t Prompt h = (h.0, h.1, h.2,
+    omega (keep_bound (λ r. s.store.survives t.drop_idle r.state) t.rows, h.3))
+event cap t ProcessExit h = (h.0, h.1, h.2,
+    omega (keep_bound (λ r. s.store.survives t.drop_idle r.state) t.rows, h.3))
+
+
+-- Interleave message attempts, lifetime events and drop_idle policy changes.
+abbrev pub Operation : Type 0
+Operation = Msg ⊎ (Event ⊎ Bool)
+
+abbrev pub run : Table → List Operation → Table
+run t [] = t
+run t (inl msg ∷ rest) = run (s.advance t msg) rest
+run t (inr (inl e) ∷ rest) = run (s.lifetime t e) rest
+run t (inr (inr flag) ∷ rest) = run (record t { drop_idle = flag }) rest
+
+pub preserves : (cap : ℕ) (t : Table) (ops : List Operation) →
+    Bounded cap t → Bounded cap (run t ops)
+preserves cap t [] h = h
+preserves cap t (inl msg ∷ rest) h =
+    preserves cap (s.advance t msg) rest (message cap t msg h)
+preserves cap t (inr (inl e) ∷ rest) h =
+    preserves cap (s.lifetime t e) rest (event cap t e h)
+preserves cap t (inr (inr flag) ∷ rest) h =
+    preserves cap (record t { drop_idle = flag }) rest h
+
+pub store_bound : (requested : ℕ) (ops : List Operation) →
+    let t = s.initial requested in Bounded t.capacity (run t ops)
+store_bound requested ops =
+    preserves (s.initial requested).capacity (s.initial requested) ops (grind)
