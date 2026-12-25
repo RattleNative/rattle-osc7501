@@ -16,6 +16,7 @@ fn reject(store: &mut Store, report: Report, error: Error) {
 
 pub fn check() {
     feature_detection();
+    decoder_boundaries();
     report_chunks();
     prefix_eof();
     report_fields();
@@ -215,5 +216,31 @@ fn prefix_eof() {
             assert_eq!(scanner.finish().as_slice(), expected);
             assert!(scanner.finish().is_empty());
         }
+    }
+}
+
+fn decoder_boundaries() {
+    for end in [Terminator::Bel, Terminator::St] {
+        assert_eq!(encode(&Message::Clear(Some("a//b".to_string())), end), Err(Error::Id));
+        let mut store = Store::default();
+        assert_eq!(store.apply(Message::Clear(Some("a//b".to_string()))), Err(Error::Id));
+        for body in [
+            "?:abcdefghijklmnopq=1:states=idle",
+            "?:kinds=auth:abcdefghijklmnopq=1",
+        ] {
+            assert_eq!(osc7501::decode_body(body.as_bytes(), end, Direction::ToProgram),
+                Err(Error::Limit));
+        }
+        let mut r = Report::new(State::Blocked);
+        r.id = Some("a".repeat(32) + "/" + &"b".repeat(32) + "/" + &"c".repeat(32) + "/" + &"d".repeat(29));
+        r.app = Some("a".repeat(32));
+        r.kind = Some(Kind::Permission);
+        r.progress = Some(100);
+        r.title = Some("✓".repeat(64));
+        r.msg = Some("💡".repeat(512));
+        let message = Message::Report(r);
+        let frame = encode(&message, end).unwrap();
+        assert_eq!(frame.len(), if end == Terminator::St { 3220 } else { 3219 });
+        assert_eq!(decode(&frame, Direction::ToTerminal), Ok((message, end)));
     }
 }
