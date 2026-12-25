@@ -1,39 +1,13 @@
 //! Apply size checks to every occurrence before resolving repeated keys.
 use crate::model::*;
 use crate::wire::trim;
-use crate::{percent, text, valid_app, valid_id};
+use crate::{percent, text, valid_app};
+use crate::parser::field;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Direction {
     ToTerminal,
     ToProgram,
-}
-
-fn field(pair: &[u8], is_report: bool) -> Result<Option<(&[u8], &[u8])>, Error> {
-    let (k, Some(v)) = crate::parser::split(pair, b'=') else {
-        return Ok(None);
-    };
-    let k = trim(k);
-    let v = trim(v);
-    if k.len() > 16 {
-        return Err(Error::Limit);
-    }
-    if k.is_empty() || !crate::parser::key(k) {
-        return Ok(None);
-    }
-    if is_report {
-        match k {
-            b"id" if !valid_id(v) => return Err(Error::Id),
-            b"app" if v.len() > 32 => return Err(Error::Limit),
-            b"title" if v.len() > 256 => return Err(Error::Limit),
-            b"msg" if v.len() > 2732 => return Err(Error::Limit),
-            _ => {}
-        }
-    }
-    if !crate::parser::value(v) {
-        return Ok(None);
-    }
-    Ok(Some((k, v)))
 }
 
 fn capabilities(body: &[u8]) -> Result<Message, Error> {

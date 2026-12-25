@@ -1,3 +1,5 @@
+from RattleGenerated.Prelude use Result, Err, Ok, not
+from Rattle.osc7501.types use model-Error, Limit, Id
 from std.Path use ap, ◌∙◌
 from std.List use append_assoc, append-nil
 from native.List use length-append
@@ -357,3 +359,23 @@ abbrev pub split : List ℕ → ℕ → List ℕ × Option (List ℕ)
 split xs sep =
     let n = first xs sep 0 in let rest = drop n xs in
     (take n xs, cond (eqb (length rest) 0) None (Some (drop 1 rest)))
+
+
+abbrev pub PairResult : Type 0
+PairResult = Result (Option (List ℕ × List ℕ)) model-Error
+
+-- Check length and ID on every occurrence before ignoring non-wire values.
+abbrev pub check_pair : List ℕ → List ℕ → Bool → PairResult
+check_pair k v report =
+    cond (ltb 16 (length k)) (Err Limit)
+    (cond (eqb (length k) 0 || not (lowercase k)) (Ok None)
+    (cond (report && tokens.same k wire.id_key && not (valid v)) (Err Id)
+    (cond (report && ((tokens.same k wire.app_key && ltb 32 (length v)) ||
+        (tokens.same k wire.title_key && ltb 256 (length v)) ||
+        (tokens.same k wire.msg_key && ltb 2732 (length v)))) (Err Limit)
+    (cond (value_bytes v) (Ok (Some (k, v))) (Ok None)))))
+
+abbrev pub field : List ℕ → Bool → PairResult
+field pair report =
+    let p = split pair 61 in
+    elim p.1 [ None ↦ Ok None | Some v ↦ check_pair (trim p.0) (trim v) report ]

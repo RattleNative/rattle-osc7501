@@ -1,4 +1,6 @@
 //! Byte-level decisions used by both report and capability decoding.
+use crate::{Error, valid_id, wire::trim};
+
 pub(crate) fn key(input: &[u8]) -> bool
     ensures { result ≡ specs.lowercase input.now }
 {
@@ -45,4 +47,30 @@ pub(crate) fn split(input: &[u8], sep: u8) -> (&[u8], Option<&[u8]>)
     let (left, right) = input.split_at(first(input, sep));
     if right.is_empty() { return (left, None); }
     (left, Some(right.split_at(1).1))
+}
+
+pub(crate) fn field(pair: &[u8], is_report: bool) -> Result<Option<(&[u8], &[u8])>, Error>
+    ensures { elim result [ Err e ↦ Err e | Ok p ↦ Ok (elim p [ None ↦ None | Some t ↦ Some (t.0.now, t.1.now) ]) ] ≡ specs.field pair.now is_report }
+{
+    let (k, Some(v)) = split(pair, b'=') else {
+        return Ok(None);
+    };
+    let k = trim(k);
+    let v = trim(v);
+    if k.len() > 16 {
+        return Err(Error::Limit);
+    }
+    if k.is_empty() || !key(k) {
+        return Ok(None);
+    }
+    if is_report {
+        if k == b"id" && !valid_id(v) { return Err(Error::Id); }
+        if k == b"app" && v.len() > 32 { return Err(Error::Limit); }
+        if k == b"title" && v.len() > 256 { return Err(Error::Limit); }
+        if k == b"msg" && v.len() > 2732 { return Err(Error::Limit); }
+    }
+    if !value(v) {
+        return Ok(None);
+    }
+    Ok(Some((k, v)))
 }
