@@ -6,7 +6,7 @@
 
 A Rattle library for the [Program Status Protocol, revision 0.4](https://www.superlogical.com/rex/docs/build/program-status). A CLI can report progress, a terminal can keep records for each pane, and a log viewer can extract reports from mixed output. The library leaves terminal I/O and presentation to the caller.
 
-**v0.12.0 is a pre-1.0 release.** Pin the tag for reproducible builds. The API may change before 1.0. See the [JavaScript and Wasm guide](wasm/README.md) and [verification report](docs/VERIFICATION.md).
+**This checkout prepares v1.0.0-rc.1.** Pin [v0.12.0](https://github.com/RattleNative/rattle-osc7501/releases/tag/v0.12.0) for the latest published pre-release. The API may change before 1.0. See the [JavaScript and Wasm guide](wasm/README.md) and [verification report](docs/VERIFICATION.md).
 
 ## Send and receive a report
 
@@ -38,7 +38,7 @@ Check out this repository and [Rattle](https://github.com/relationalproof/rattle
 
 ```starlark
 bazel_dep(name = "rattle")
-bazel_dep(name = "rattle_osc7501", version = "0.12.0")
+bazel_dep(name = "rattle_osc7501", version = "1.0.0-rc.1")
 local_path_override(module_name = "rattle", path = "../rattle/rattle")
 local_path_override(module_name = "rattle_osc7501", path = "../rattle-osc7501")
 ```
@@ -66,7 +66,7 @@ The [community registry](https://github.com/papaonlegs/rattle-registry/tree/main
   --registry=https://bcr.bazel.build //:status
 ```
 
-Use the local override above for v0.12.0 until it appears in the registry.
+Use the local override above for the RC checkout. For the v0.12.0 checkout, change the module version to `0.12.0`.
 
 The Native Rattle workflow also [tests the source archive](docs/RELEASING.md#test-the-archive-from-a-separate-bazel-project) from an independent Bazel module on pull requests and pushes to main. It resolves `rattle_osc7501` through a temporary registry and runs the status example.
 
@@ -93,7 +93,7 @@ Send `Event::Prompt` or `Event::ProcessExit` to drop working and blocked records
 
 ## Verification and tests
 
-CI checks [public function contracts](docs/VERIFICATION.md#public-contract-check) and compares [native build outputs](docs/VERIFICATION.md#cross-runner-reproducibility) across two Linux images. The native library sets `#![total]`. Rattle checks termination and panic freedom under its execution assumptions. Only test functions opt out. See the [verification report](docs/VERIFICATION.md) for the evidence from contracts through the native executable and the [v0.11.0 report](https://github.com/RattleNative/rattle-osc7501/blob/v0.11.0/docs/VERIFICATION.md) for the previous pre-release.
+CI checks [public function contracts](docs/VERIFICATION.md#public-contract-check) and compares [native build outputs](docs/VERIFICATION.md#cross-runner-reproducibility) across two Linux images. The native library sets `#![total]`. Rattle checks termination and panic freedom under its execution assumptions. Only test functions opt out. See the [verification report](docs/VERIFICATION.md) for the evidence from contracts through the native executable and the [v0.12.0 report](https://github.com/RattleNative/rattle-osc7501/blob/v0.12.0/docs/VERIFICATION.md) for the previous pre-release.
 
 | Evidence | What it covers |
 |---|---|
@@ -103,7 +103,7 @@ CI checks [public function contracts](docs/VERIFICATION.md#public-contract-check
 
 The [round-trip proofs](osc7501/proofs/Roundtrip.antt) cover printable reports, valid clears and queries sent to a terminal, and capability replies that fit the wire budget sent to a program. The [pipeline proof](osc7501/proofs/Events.antt) shows that processing the same bytes in different chunks preserves the final store when the caller applies successful messages in order and continues after errors. The Wasm compatibility build removes Rattle annotations.
 
-The [native workflow](.github/workflows/native.yml) checks Rattle contracts and AnTT theorems, runs public API tests, verifies that deliberate errors are rejected, and smoke-tests the optimized [benchmark](bench/src/main.rs). Use Bash, Python 3.9+, and the bootstrapped compiler. Set `BAZEL` to override the executable. The tested Bazel version is 9.3.1.
+The [native workflow](.github/workflows/native.yml) checks Rattle contracts and AnTT theorems, runs public API tests, verifies that deliberate errors are rejected, and smoke-tests the optimized [benchmark](bench/src/main.rs). Use Bash, Python 3.9+, and the bootstrapped compiler. Set `BAZEL` to override the executable. Bazel 9.3.1 is the release reference. See the [toolchain matrix](docs/VERIFICATION.md#supported-native-toolchains) for the 9.3.0 compatibility checks.
 
 ```sh
 ../rattle/rattle/build/bazel build //osc7501

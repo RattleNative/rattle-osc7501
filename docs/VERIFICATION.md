@@ -1,6 +1,6 @@
 # Verification and testing
 
-This describes the current checkout. The [v0.11.0 report](https://github.com/RattleNative/rattle-osc7501/blob/v0.11.0/docs/VERIFICATION.md) records the scope of the previous pre-release.
+This describes the current checkout. The [v0.12.0 report](https://github.com/RattleNative/rattle-osc7501/blob/v0.12.0/docs/VERIFICATION.md) records the scope of the previous pre-release.
 
 ## What Rattle checks
 
@@ -100,9 +100,23 @@ The wire suite specifies 12 messages with both BEL and ST, covering all four mes
 
 When changing the API, inspect the generated diff and record the compatibility impact under the [release policy](STABILITY.md). Keep the existing baseline for ordinary changes. For an intentional baseline transition, generate declarations from the reviewed release tag, retain the old consumer tests and document changed expectations separately from the implementation.
 
+The [error suite](../tests/api/errors.mjs) passes 44 malformed frames directly to the decoders. It checks the first reported error across both directions and terminators, including a malformed envelope before the size check, cancellation at and above the body limit, invalid ID before text decoding, title before message, and text before state or clear. Scanner cancellation has separate semantics. Six typed report cases remove one violation at a time in ID, app, kind, progress, title and message order. Encoding with either terminator and applying to a populated store must produce the same error and preserve the previous records. The expected results were checked against the v0.12.0 Wasm release.
+
 ## Previous release consumers
 
 In a Git checkout containing both [v0.11.0](https://github.com/RattleNative/rattle-osc7501/commit/2a4da93afdfa53e3a0a642d3909666676b8ef88f) and [v0.12.0](https://github.com/RattleNative/rattle-osc7501/commit/96e339d530b2c97121173906d82438321ec2924b), run `wasm/build.sh` and then [tests/previous.sh](../tests/previous.sh). The script extracts each commit’s driver, conformance tests, fixtures and JavaScript tests into a temporary directory. It builds the old native consumer with the current Bazel target and runs the old JavaScript tests with the current adapter and binary. A source archive alone lacks the Git history for this check. These tests cover the API calls and expectations exercised by those consumers. They make no binary compatibility guarantee across versions.
+
+## Supported native toolchains
+
+The RC targets x86-64 Linux with AVX2. Use the [Rattle checkout](https://github.com/relationalproof/rattle/tree/5584ef617bb750a2ec46247d2822e75f1314264c) pinned in CI and the [compiler built from 3237c1496](https://github.com/Abreto/rattle-prebuilt/releases/tag/build-3237c1496). The compiler binary and Rattle library checkout have separate identities. The [native workflow](../.github/workflows/native.yml) checks the compiler archive, compiler executable and Bazel executable against pinned SHA-256 values.
+
+| Bazel | Runner | Coverage |
+|---|---|---|
+| 9.3.1 | Ubuntu 24.04 | Release reference. Full native checks, two consumer baselines, temporary Bzlmod registry, cross-backend comparison, proof mutations, benchmark and evidence export |
+| 9.3.1 | Ubuntu 22.04 | Independent example rebuild, evidence validation and cross-runner comparison |
+| 9.3.0 | Ubuntu 24.04 | Compatibility check via `./check.sh`, including theorems, unit tests, conformance, stream mutations and status example |
+
+Support is limited to these tested combinations and scopes. Repeat the matrix when updating either tool. The prebuilt compiler remains part of the trusted build environment.
 
 ## Cross-runner reproducibility
 

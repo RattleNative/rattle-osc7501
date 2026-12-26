@@ -43,7 +43,11 @@ Before merging a public change, compare the [snapshot and behavior checks](VERIF
 - [x] Define the public source and JavaScript surfaces, internal bridge boundary and release classification.
 - [x] Define the policy for revisions, canonical encoding, lifetime changes, migrations and consumer retention.
 - [ ] Review the final 1.0 declarations and wire fixtures against the last 0.x release and document any migrations.
-- [ ] Choose a supported compiler and Bazel version range. Run consumers on each supported toolchain and document platform assumptions.
+- [x] Document the [pinned Rattle and Bazel combinations](VERIFICATION.md#supported-native-toolchains), consumer checks and platform assumptions.
+
+## v1.0.0-rc.1 review
+
+The RC keeps the v0.12.0 public declarations, JavaScript data shapes and revision 0.4 canonical frames. No production codec, scanner, store or adapter source changed since that tag. To try the candidate, use the local checkout and change the Bzlmod dependency version to `1.0.0-rc.1`. No application code migration is expected. Recheck the final 1.0 commit before declaring stability.
 
 ## Release evidence and external status
 
