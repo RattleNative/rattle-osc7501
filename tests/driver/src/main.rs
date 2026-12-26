@@ -58,6 +58,14 @@ fn main() {
     io::stdin().read_to_end(&mut input).unwrap();
     match std::env::args().nth(1).unwrap().as_str() {
         "public" => public::check(),
+        "decode-error" => {
+            let direction = match std::env::args().nth(2).unwrap().as_str() {
+                "terminal" => Direction::ToTerminal,
+                "program" => Direction::ToProgram,
+                _ => panic!("invalid direction"),
+            };
+            println!("{:?}", decode(&input, direction).unwrap_err());
+        }
         "differential" => differential::run(&input),
         "replay" => fuzz::check(&input, 0),
         "fuzz" => fuzz::run(
