@@ -4,15 +4,29 @@ Use the Git tag that matches the version in `MODULE.bazel`. The source workflow
 checks a preview on pull requests and main. On a new version tag it also saves
 the tarball and checksum as a workflow artifact. Publication is manual.
 
+## Release readiness
+
+Use Python 3.11+ for the release checks. From the clean candidate commit, run the following commands. The first two run offline. The third requires authenticated GitHub CLI access and completed push workflows on main.
+
+```bash
+python3 tests/test_release.py
+python3 tests/release.py
+python3 tests/release.py --ci
+```
+
+The [checker](../tests/release.py) checks the Bazel module, Cargo manifest and Cargo lockfile versions, packages the committed tree and verifies its checksum and uncompressed archive against Git. Only committed files are included. The CI mode selects the newest push run per required workflow for this exact commit and ref. It requires success in all four workflows and downloads both native evidence bundles for comparison. A preview does not create a tag or publish assets.
+
+Release tags follow `vMAJOR.MINOR.PATCH` or `vMAJOR.MINOR.PATCH-rc.N` with N starting at 1. Once the matching tag exists at HEAD and its own workflows finish, repeat the checks with `python3 tests/release.py v1.0.0-rc.1 --ci`. The tag check excludes main runs. Review [compatibility and migration notes](STABILITY.md) and test the actual release archives below before publication.
+
 ## Package a tag locally
 
 Run from the repository root with Bash, Git, gzip and GNU coreutils. This also
 works for tags created before the workflow was added.
 
 ```bash
-tools/package-source.sh v0.12.0
-cd build/source/v0.12.0
-sha256sum -c rattle_osc7501-0.12.0.tar.gz.sha256
+tools/package-source.sh v1.0.0-rc.1
+cd build/source/v1.0.0-rc.1
+sha256sum -c rattle_osc7501-1.0.0-rc.1.tar.gz.sha256
 ```
 
 The script reads the tagged commit, including both licenses and the test
@@ -26,7 +40,7 @@ ready, run these commands from the repository root.
 
 ```bash
 tools/package-source.sh HEAD
-python3 tests/consumer.py build/source/HEAD/rattle_osc7501-0.12.0.tar.gz
+python3 tests/consumer.py build/source/HEAD/rattle_osc7501-1.0.0-rc.1.tar.gz
 ```
 
 Pass the tagged tarball instead to check a release candidate. The test creates
@@ -39,7 +53,7 @@ Bazel Central Registry. Set `BAZEL_JOBS` to limit parallelism.
 ## Check native evidence
 
 The Native Rattle workflow runs on pull requests, main and version tags. Wait
-for both the verification and consumer jobs on the tag. Download the artifact
+for all matrix jobs and the cross-runner comparison on the tag. Download the artifact
 named `native-<commit>` from that run. From the tagged checkout, check the
 inner ZIP and retain it as a release asset.
 
@@ -60,18 +74,21 @@ Use the inner `.tar.gz` file from the workflow artifact or the local build.
 Keep the Wasm ZIP and include all three archives in one `SHA256SUMS` manifest.
 Build the Wasm ZIP for the same commit. Include the full protocol artifact
 from the WebAssembly job, the compact direct SDK module, both JavaScript
-adapters, the fixtures and test scripts, and dependency licenses. Run both
-test suites from the unpacked ZIP before publishing.
+adapters, the fixtures and test scripts, and dependency licenses. Run
+the integration and compatibility suites from the unpacked ZIP before publishing. Include the JavaScript files from `tests/api/` alongside the existing tests.
 
 ```bash
 node tests/wasm.mjs
+node tests/api/javascript.mjs
+node tests/api/wire.mjs
+node tests/api/errors.mjs
 node tests/fields.mjs tests/fixtures/parse.json
 ```
 
 From the directory containing all three release archives, run the following commands.
 
 ```bash
-sha256sum native-evidence.zip rattle-osc7501-v0.12.0-wasm.zip rattle_osc7501-0.12.0.tar.gz > SHA256SUMS
+sha256sum native-evidence.zip rattle-osc7501-v1.0.0-rc.1-wasm.zip rattle_osc7501-1.0.0-rc.1.tar.gz > SHA256SUMS
 sha256sum -c SHA256SUMS
 ```
 
@@ -82,13 +99,13 @@ source tree.
 
 ## Registry integration
 
-For v0.12.0, set `strip_prefix` to `rattle_osc7501-0.12.0` and use the release
+For v1.0.0-rc.1, set `strip_prefix` to `rattle_osc7501-1.0.0-rc.1` and use the release
 asset URL for the tarball. Compute Bazel's integrity value from the exact
 file being published.
 
 ```bash
 printf 'sha256-'
-openssl dgst -sha256 -binary rattle_osc7501-0.12.0.tar.gz | openssl base64 -A
+openssl dgst -sha256 -binary rattle_osc7501-1.0.0-rc.1.tar.gz | openssl base64 -A
 printf '\n'
 ```
 
