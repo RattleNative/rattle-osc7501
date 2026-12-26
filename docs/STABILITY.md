@@ -51,11 +51,20 @@ The RC keeps the v0.12.0 public declarations, JavaScript data shapes and revisio
 
 ## Release evidence and external status
 
-- [ ] Verify the tagged archives, checksums and native evidence using the [release guide](RELEASING.md).
+- [x] Verify the v1.0.0-rc.1 tagged archives, checksums and native evidence using the [release guide](RELEASING.md).
+- [ ] Repeat all release checks on the final 1.0 tag.
 - [x] Record which versions the [public registry](https://github.com/papaonlegs/rattle-registry/tree/main/modules/rattle_osc7501) serves. Verify public resolution separately from the temporary registry test.
 - [ ] Record any [independent review](https://madewithrattle.com/p/rattle-osc7501) with its exact revision and scope. Keep external assessments separate from CI results.
 
 ## Evidence for the current pre-release
+
+[v1.0.0-rc.1](https://github.com/RattleNative/rattle-osc7501/releases/tag/v1.0.0-rc.1) points to [32d46c4](https://github.com/RattleNative/rattle-osc7501/commit/32d46c4a162f7a5198933351346b7b872b454524). The [native workflow](https://github.com/RattleNative/rattle-osc7501/actions/runs/51882589433) reproduced all five outputs on Ubuntu 22.04 and 24.04. The [source archive](https://github.com/RattleNative/rattle-osc7501/actions/runs/51882589403), [Wasm](https://github.com/RattleNative/rattle-osc7501/actions/runs/51882589405) and [coverage](https://github.com/RattleNative/rattle-osc7501/actions/runs/51882589461) workflows passed.
+
+The four public downloads matched the uploaded files. The three archives passed [SHA256SUMS](https://github.com/RattleNative/rattle-osc7501/releases/download/v1.0.0-rc.1/SHA256SUMS). The downloaded Wasm bundle passed the five suites in the release guide. A separate local build using Rattle libraries at `3237c1496` also matched all five artifact hashes in the [native evidence](https://github.com/RattleNative/rattle-osc7501/releases/download/v1.0.0-rc.1/native-evidence.zip).
+
+The [request for independent RC testing](https://github.com/RattleNative/rattle-osc7501/issues/1#issuecomment-8082660213) asks for a clean rebuild and consumer feedback. Review those results and any regressions before deciding whether to publish 1.0.0.
+
+## Earlier releases
 
 - [v0.12.0](https://github.com/RattleNative/rattle-osc7501/releases/tag/v0.12.0) has [tag CI](https://github.com/RattleNative/rattle-osc7501/actions/runs/51732723045), [native evidence](https://github.com/RattleNative/rattle-osc7501/releases/download/v0.12.0/native-evidence.zip) and [checksums](https://github.com/RattleNative/rattle-osc7501/releases/download/v0.12.0/SHA256SUMS). The release uses Bazel 9.3.1 and the Rattle toolchain pinned in the [tag workflow](https://github.com/RattleNative/rattle-osc7501/blob/v0.12.0/.github/workflows/native.yml).
 - On 2026-12-25 the public registry listed 0.9.0 and 0.11.0. A separate Bazel project resolved 0.11.0 through the [public registry](../README.md#use-the-public-registry-for-v0110), checked the upstream URL and integrity and ran the example successfully.
