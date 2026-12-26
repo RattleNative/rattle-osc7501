@@ -14,7 +14,33 @@ fn reject(store: &mut Store, report: Report, error: Error) {
     assert_eq!(store.records(), before.as_slice());
 }
 
+// Remove only the first violation each time. Both terminators and the store must
+// agree on the next error, and no failed update may disturb an existing row.
+fn validation_order() {
+    let mut store = Store::default();
+    store.apply(Message::Report(Report::new(State::Done))).unwrap();
+    let mut r = Report::new(State::Idle);
+    r.id = Some("/".to_string());
+    r.app = Some("a/b".to_string());
+    r.kind = Some(Kind::Auth);
+    r.progress = Some(101);
+    r.title = Some("".to_string());
+    r.msg = Some("".to_string());
+    reject(&mut store, r.clone(), Error::Id);
+    r.id = None;
+    reject(&mut store, r.clone(), Error::App);
+    r.app = None;
+    reject(&mut store, r.clone(), Error::Kind);
+    r.kind = None;
+    reject(&mut store, r.clone(), Error::Progress);
+    r.progress = None;
+    reject(&mut store, r.clone(), Error::Title);
+    r.title = None;
+    reject(&mut store, r, Error::Message);
+}
+
 pub fn check() {
+    validation_order();
     feature_detection();
     reply_boundaries();
     decoder_boundaries();

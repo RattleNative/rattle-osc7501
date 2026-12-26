@@ -51,3 +51,18 @@ for (const direction of ['terminal', 'program']) {
   }
 }
 console.log('Malformed frames and exact error precedence passed:', checked, 'cases')
+
+const api = await createProtocol(module)
+api.apply({ report: { state: 'done' } })
+const before = api.records()
+const report = { state: 'idle', id: '/', app: 'a/b', kind: 'auth', progress: 101, title: '', msg: '' }
+for (const [key, code] of Object.entries({
+  id: 'Id', app: 'App', kind: 'Kind', progress: 'Progress', title: 'Title', msg: 'Message',
+})) {
+  const expected = error => error instanceof ProtocolError && error.code === code
+  for (const end of ['bel', 'st']) assert.throws(() => api.encode({ report }, end), expected)
+  assert.throws(() => api.apply({ report }), expected)
+  assert.deepEqual(api.records(), before)
+  delete report[key]
+}
+console.log('Typed validation order and atomic rejection passed: 6 cases')
