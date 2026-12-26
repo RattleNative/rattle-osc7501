@@ -20,7 +20,8 @@ jobs:
         env:
           REVISION: ${{ github.ref_type == 'tag' && github.ref_name || 'HEAD' }}
         run: |
-          tools/package-source.sh "$REVISION"
+          python3 tests/test_release.py
+          python3 tests/release.py "$REVISION"
           cd "build/source/$REVISION"
           sha256sum -c *.sha256
           archives=(*.tar.gz)
