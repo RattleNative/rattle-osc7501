@@ -6,7 +6,7 @@
 
 A Rattle library for the [Program Status Protocol, revision 0.4](https://www.superlogical.com/rex/docs/build/program-status). A CLI can report progress, a terminal can keep records for each pane, and a log viewer can extract reports from mixed output. The library leaves terminal I/O and presentation to the caller.
 
-**This checkout prepares v1.0.0-rc.1.** Pin [v0.12.0](https://github.com/RattleNative/rattle-osc7501/releases/tag/v0.12.0) for the latest published pre-release. The API may change before 1.0. See the [JavaScript and Wasm guide](wasm/README.md) and [verification report](docs/VERIFICATION.md).
+**[v1.0.0-rc.1](https://github.com/RattleNative/rattle-osc7501/releases/tag/v1.0.0-rc.1) is the first release candidate.** Pin the tag to reproduce the release. The API may change before 1.0. See the [JavaScript and Wasm guide](wasm/README.md) and [verification report](docs/VERIFICATION.md).
 
 ## Send and receive a report
 
@@ -66,7 +66,7 @@ The [community registry](https://github.com/papaonlegs/rattle-registry/tree/main
   --registry=https://bcr.bazel.build //:status
 ```
 
-Use the local override above for the RC checkout. For the v0.12.0 checkout, change the module version to `0.12.0`.
+Use the local override above with the [RC source archive](https://github.com/RattleNative/rattle-osc7501/releases/download/v1.0.0-rc.1/rattle_osc7501-1.0.0-rc.1.tar.gz) unpacked at the path in your override. For the v0.12.0 checkout, change the module version to `0.12.0`.
 
 The Native Rattle workflow also [tests the source archive](docs/RELEASING.md#test-the-archive-from-a-separate-bazel-project) from an independent Bazel module on pull requests and pushes to main. It resolves `rattle_osc7501` through a temporary registry and runs the status example.
 
@@ -116,6 +116,8 @@ bench/run.sh 100000
 The test suite includes all 185 [termstate vectors](tests/fixtures/README.md), generated text and store cases, and 10,000 deterministic stream mutations in both directions. LLVM measures the shared library through a Rust compatibility build. Native Rattle verification runs separately.
 
 ## Compatibility before 1.0
+
+Testing the RC with an existing consumer? Please [report any regressions](https://github.com/RattleNative/rattle-osc7501/issues/new) with your platform, toolchain versions, previous working release and a minimal example. For terminal data, use a synthetic input that reproduces the behavior.
 
 The [Bazel consumer](tests/consumer.py) checks that a separate module can build and run the status example from a source archive. It uses a temporary registry. [Registry PR #151](https://github.com/papaonlegs/rattle-registry/pull/151) records the independent v0.11.0 rebuild.
 
