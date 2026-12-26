@@ -13,11 +13,17 @@ import tempfile
 RATTLE = Path(__file__).resolve().parents[2] / "rattle/rattle"
 
 
-def check(archive, tmp):
-    match = re.fullmatch(r"rattle_osc7501-(\d+\.\d+\.\d+)\.tar\.gz", archive.name)
+def archive_version(archive):
+    number = r"(?:0|[1-9][0-9]*)"
+    match = re.fullmatch(rf"rattle_osc7501-({number}\.{number}\.{number}(?:-rc\.[1-9][0-9]*)?)\.tar\.gz",
+                         archive.name)
     if not match:
         raise ValueError(f"Unexpected source archive name: {archive.name}")
-    version = match.group(1)
+    return match.group(1)
+
+
+def check(archive, tmp):
+    version = archive_version(archive)
     prefix = f"rattle_osc7501-{version}"
     digest = hashlib.sha256(archive.read_bytes()).digest()
     integrity = "sha256-" + base64.b64encode(digest).decode("ascii")

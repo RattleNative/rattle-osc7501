@@ -3,8 +3,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-if [[ $# != 1 || ! $1 =~ ^(HEAD|v[0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
-    echo "Usage: $0 HEAD|vMAJOR.MINOR.PATCH" >&2
+number='(0|[1-9][0-9]*)'
+pattern="$number\\.$number\\.$number(-rc\\.[1-9][0-9]*)?"
+if [[ $# != 1 || ! $1 =~ ^(HEAD|v$pattern)$ ]]; then
+    echo "Usage: $0 HEAD|vMAJOR.MINOR.PATCH[-rc.N]" >&2
     exit 1
 fi
 ref=HEAD
@@ -13,8 +15,8 @@ if [[ $1 != HEAD ]]; then
 fi
 commit=$(git rev-parse --verify "$ref^{commit}")
 version=$(git show "$commit:MODULE.bazel" |
-    sed -nE 's/^module\(name = "rattle_osc7501", version = "([0-9]+\.[0-9]+\.[0-9]+)"\)$/\1/p')
-if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || ( $1 != HEAD && $1 != "v$version" ) ]]; then
+    sed -nE 's/^module\(name = "rattle_osc7501", version = "([^"]+)"\)$/\1/p')
+if [[ ! $version =~ ^$pattern$ || ( $1 != HEAD && $1 != "v$version" ) ]]; then
     echo "Expected rattle_osc7501 and a matching version in $ref:MODULE.bazel" >&2
     exit 1
 fi
