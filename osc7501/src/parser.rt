@@ -31,7 +31,7 @@ pub(crate) fn value(input: &[u8]) -> bool
     ensures { result ≡ specs.value_bytes input.now }
 {
     // Small values benefit from an early return on the first invalid byte.
-    if input.len() >= 32 { return long_value(input); }
+    if input.len() >= 16 { return long_value(input); }
     for &b in input {
         // The punctuation +,-./ and digits form a single ASCII interval.
         if b >= b'a' {

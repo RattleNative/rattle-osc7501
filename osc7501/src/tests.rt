@@ -783,7 +783,7 @@ fn framing_minimum_and_control_fallback()
 #[partial]
 fn long_and_short_value_alphabets_match()
 {
-    for n in [31, 32, 33, 63, 64, 65, 127, 128, 129, 2732] {
+    for n in [15, 16, 17, 20, 31, 32, 33, 63, 64, 65, 127, 128, 129, 2732] {
         let mut input = vec![b'A'; n];
         for pos in [0, n / 2, n - 1] {
             for b in 0..=255u8 {
