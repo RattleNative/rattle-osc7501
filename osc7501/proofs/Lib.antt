@@ -1,3 +1,7 @@
+from Prim.Native.Nat use zero, suc
+from RattleGenerated.Prelude use ℕ, List, false, ◌≡◌, ◌∷◌, take, eqb, [], refl
+use Rattle.osc7501.specs as s
+use Rattle.osc7501.specs.Tokens as tok
 from native.List use length-append
 from Rattle.core.specs.Lemmas.Text.Str use test_in
 from RattleGenerated.Prelude use ThisTarget
@@ -13,4 +17,9 @@ from std.List use append-nil, append_assoc
 from Rattle.osc7501.specs use normalize_append, octets_append, rejected_utf8, trim_space, trim_keep
 from Rattle.osc7501.specs.Base64 use strip_pad, strip_symbol
 
-pub ruleset default_tactic = (auto, normalize_append, octets_append, length-append, test_in, rejected_utf8, append-nil, append_assoc, strip_pad, strip_symbol, trim_space, trim_keep)
+pub no_marker : (n b : ℕ) (xs : List ℕ) → s.space b ≡ false → eqb b 63 ≡ false →
+    tok.same (s.trim (take n (b ∷ xs))) [ 63 ] ≡ false
+no_marker zero b xs h k = refl
+no_marker (suc n) b xs h k = grind
+
+pub ruleset default_tactic = (auto, no_marker, normalize_append, octets_append, length-append, test_in, rejected_utf8, append-nil, append_assoc, strip_pad, strip_symbol, trim_space, trim_keep)

@@ -80,7 +80,10 @@ fn count_wire_bytes_and_ignore_bad_reply_pairs()
 #[partial]
 fn only_a_standalone_question_mark_selects_feature_detection()
 {
-    for body in ["?bad:state=done", "?=bad:state=done", " ?x :state=done"] {
+    for query in [b" ?".as_slice(), b"\t? ", b"?\t"] {
+        assert_eq!(decode_body(query, Terminator::Bel, Direction::ToTerminal), Ok(Message::Query));
+    }
+    for body in [":state=done", "x:state=done", "state=done", "?bad:state=done", "?=bad:state=done", " ?x :state=done"] {
         assert_eq!(
             decode_body(body.as_bytes(), Terminator::St, Direction::ToTerminal),
             Ok(Message::Report(Report::new(State::Done)))

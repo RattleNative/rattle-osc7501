@@ -73,6 +73,15 @@ pub fn decode_body(body: &[u8], end: Terminator, direction: Direction) -> Result
     if !crate::parser::intact(body) {
         return Err(Error::Framing);
     }
+    // Skip the first-field scan when a feature marker is impossible.
+    if let Some((&b, _)) = body.split_first() {
+        if b != b'?' && b != b' ' && b != b'\t' {
+            return match direction {
+                Direction::ToTerminal => report(body),
+                Direction::ToProgram => Err(Error::Framing),
+            };
+        }
+    }
     let feature = trim(crate::parser::split(body, b':').0) == b"?";
     match direction {
         Direction::ToProgram => {
