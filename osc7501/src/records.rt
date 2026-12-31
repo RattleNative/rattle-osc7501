@@ -59,7 +59,7 @@ fn locate(rows: &[Report], id: &Option<String>) -> Option<usize>
     let mut i = 0usize;
     for row in rows {
         let path = address(&row.id);
-        if path.len() == key.len() && crate::in_subtree(path, key) {
+        if path == key {
             return Some(i);
         }
         i += 1;

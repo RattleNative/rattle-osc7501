@@ -729,3 +729,27 @@ fn trait_defaults_match_public_behavior() {
     assert_eq!(store.records()[0].id.as_deref(), Some("1"));
     assert_eq!(store.records()[255].id.as_deref(), Some("256"));
 }
+
+#[test]
+#[partial]
+fn eviction_and_refresh_preserve_exact_record_order()
+{
+    for capacity in [64, 127, 256] {
+        let mut store = Store::new(capacity);
+        let mut expected = Vec::new();
+        for i in 0..(3 * capacity) {
+            // Mix root updates, refreshes and new IDs with long shared prefixes.
+            let mut report = Report::new(State::Working);
+            if i % 41 != 0 {
+                let n = if i % 11 == 0 { i - 1 } else { i };
+                report.id = Some(format!("build/task/{n:04}"));
+            }
+            report.progress = Some((i % 101) as u8);
+            expected.retain(|r: &Report| r.id != report.id);
+            expected.push(report.clone());
+            if expected.len() > capacity { expected.remove(0); }
+            store.apply(Message::Report(report)).unwrap();
+            assert_eq!(store.records(), expected.as_slice());
+        }
+    }
+}
