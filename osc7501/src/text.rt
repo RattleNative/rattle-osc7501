@@ -4,6 +4,14 @@ pub(crate) use crate::base64::append;
 pub(crate) fn single_line(text: &str) -> bool
     ensures { result ≡ specs.line false text.now }
 {
+    // Printable ASCII cannot contain a control byte or a UTF-8 C1 sequence.
+    let mut low = 255u8;
+    let mut high = 0u8;
+    for &c in text.as_bytes() {
+        if c < low { low = c; }
+        if c > high { high = c; }
+    }
+    if low >= 32 && high < 127 { return true; }
     let mut prev = false;
     for &b in text.as_bytes() {
         if b < 32 || b == 127 || (prev && b >= 128 && b <= 159) { return false; }

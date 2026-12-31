@@ -116,6 +116,7 @@ parser-collect = record {
 
 abbrev pub text-single_line {𝓁} : text-single_line-given {𝓁, _}
 text-single_line = record {
+    loop-c = λ now. 32 ≤ now.low → now.high ≤ 126 → line false now.c-iterator ≡ line false now.text.now;
     loop-b = λ now. line now.prev now.b-iterator ≡ line false now.text.now;
 }
 
