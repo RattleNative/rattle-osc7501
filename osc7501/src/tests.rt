@@ -810,3 +810,33 @@ fn decoded_line_boundaries()
         }
     }
 }
+
+#[test]
+#[partial]
+fn suffix_collisions_survive_updates_eviction_and_filtering()
+{
+    let mut store = Store::new(64);
+    for i in 0..194 {
+        let mut report = Report::new(State::Done);
+        report.id = Some(format!("queue/{i}/job"));
+        store.apply(Message::Report(report)).unwrap();
+    }
+    for i in [130, 158, 193] {
+        let mut r = Report::new(State::Working);
+        r.id = Some(format!("queue/{i}/job"));
+        store.apply(Message::Report(r.clone())).unwrap();
+        assert_eq!(store.records().last(), Some(&r));
+        assert_eq!(store.records().len(), 64);
+    }
+    store.event(Event::Prompt);
+    assert_eq!(store.records().len(), 61);
+    store.apply(Message::Clear(Some("queue/140".to_string()))).unwrap();
+    let mut r = Report::new(State::Done);
+    r.id = Some("queue/140/job".to_string());
+    store.apply(Message::Report(r.clone())).unwrap();
+    assert_eq!(store.records().len(), 61);
+    assert_eq!(store.records().last(), Some(&r));
+    store.event(Event::Reset);
+    store.apply(Message::Report(r)).unwrap();
+    assert_eq!(store.records().len(), 1);
+}
