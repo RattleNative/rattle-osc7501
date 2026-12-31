@@ -753,3 +753,26 @@ fn eviction_and_refresh_preserve_exact_record_order()
         }
     }
 }
+
+#[test]
+#[partial]
+fn framing_minimum_and_control_fallback()
+{
+    use crate::parser::intact;
+    for len in [15, 16, 17, 31, 32, 33, 63, 64, 65, 127, 128, 129, 4088] {
+        let mut body = vec![b'x'; len];
+        assert!(intact(&body));
+        for pos in [0, len / 2, len - 1] {
+            for b in [0, 7, 9, 24, 25, 26, 27, 28, 255] {
+                body[pos] = b;
+                assert_eq!(intact(&body), !matches!(b, 7 | 24 | 26 | 27));
+            }
+            body[pos] = b'x';
+        }
+        // The minimum alone cannot detect ESC after a permitted tab.
+        body[0] = b'\t';
+        body[len - 1] = 27;
+        assert!(!intact(&body));
+        assert_eq!(decode_body(&body, Terminator::Bel, Direction::ToTerminal), Err(Error::Framing));
+    }
+}

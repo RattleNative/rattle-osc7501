@@ -62,7 +62,8 @@ if __name__ == "__main__":
     reject("src/base64.rt", "b'P' => 15", "b'P' => 14", "`base64-digit` has goals")
     reject("src/decode.rt", "Some(String::from(s))", 'Some(String::from(""))',
            "`decode-own` has goals")
-    reject("src/parser.rt", "d < 28", "d < 27", "`parser-intact` has goals")
+    reject("src/parser.rt", "low >= 28", "low >= 27", "`parser-intact` has goals")
+    reject("src/parser.rt", "c == 27", "c == 25", "`parser-intact` has goals")
     reject("src/parser.rt", "b > b'9'", "b > b'8'", "`parser-value` has goals")
     reject("src/lib.rt", "specs.value_bytes id.now ≡ true", "specs.value_bytes id.now ≡ false",
            "`valid_id` has goals")
