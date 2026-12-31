@@ -12,6 +12,8 @@ pub(crate) fn key(input: &[u8]) -> bool
 
 // Combine byte tests without short-circuiting so the optimizer can check
 // multiple lanes. Wrapping subtraction maps bytes below a range outside it.
+// Share the vectorized loop across field handlers instead of duplicating it.
+#[inline(never)]
 fn long_value(input: &[u8]) -> bool
     ensures { result ≡ specs.value_bytes input.now }
 {
