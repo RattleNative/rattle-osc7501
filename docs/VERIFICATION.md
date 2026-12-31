@@ -184,3 +184,24 @@ message construction. Input construction is outside the timed loop.
 Whole-program builds are sensitive to changes in the benchmark itself.
 With the original harness from `c002057`, nine runs of the same 73-byte
 case measured 140 and 116 ns/op respectively (17% less time).
+
+### Decoder allocations and Store updates
+
+`tests/differential.sh` also runs the [allocation probe](../tests/allocations.rs)
+in a separate, single-threaded Rust compatibility process. It counts allocation
+calls during `decode_body`. The invalid state and invalid single-symbol text
+cases with an ID have a zero-allocation budget. Clearing a named ID allows
+one allocation and the working report with an ID and message allows two.
+These checks cover the listed inputs and the Rust allocator only. Other
+invalid text can require a decode buffer before the error is known.
+
+The decoder borrows the validated ID until it needs an owned result.
+The public message can outlive the input. Base64 text needs decoded storage
+because its bytes differ from the input.
+
+The native eviction benchmark includes cloning the incoming report. The
+Store compares lengths and final bytes before a full ID comparison. It
+still scans up to 256 entries and shifts the remaining reports on eviction
+to keep `records()` available as a contiguous slice in update order. The
+unit test compares the complete slice with a reference list after each
+update at capacities 64, 127 and 256.
