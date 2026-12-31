@@ -161,22 +161,24 @@ fn apply<'a>(raw: &mut Raw<'a>, pair: &'a [u8]) -> Result<(), Error>
     Ok(())
 }
 
-/// Width counts bytes already visited in the unconsumed suffix.
+fn boundary(rest: &[u8], _raw: &Raw<'_>) -> usize
+    ensures { specs.step_pair rest.now result (specs.view _raw.now) ≡ specs.scan_pairs rest.now rest.now 0 (specs.view _raw.now) }
+    ensures bound { result ≤ length rest.now }
+{
+    first(rest, b':')
+}
+
 pub(crate) fn collect(body: &[u8]) -> Result<Raw<'_>, Error>
     ensures { elim result [ Err e ↦ Err e | Ok r ↦ Ok (specs.view r) ] ≡ specs.collect body.now }
 {
     let mut raw = Raw { state: b"", id: b"", kind: b"", progress: b"", app: b"", title: b"", msg: b"" };
     let mut rest = body;
-    let mut width = 0usize;
-    for &b in body {
-        if b == b':' {
-            let (pair, tail) = rest.split_at(width);
-            apply(&mut raw, pair)?;
-            rest = tail.split_at(1).1;
-            width = 0;
-        } else {
-            width += 1;
-        }
+    while !rest.is_empty() {
+        let width = boundary(rest, &raw);
+        let (pair, tail) = rest.split_at(width);
+        if tail.is_empty() { break; }
+        apply(&mut raw, pair)?;
+        rest = tail.split_at(1).1;
     }
     apply(&mut raw, rest)?;
     Ok(raw)

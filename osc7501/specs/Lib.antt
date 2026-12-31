@@ -419,6 +419,13 @@ scan_pairs (b ∷ xs) rest n r = cond (eqb b 58)
         scan_pairs xs (drop 1 (drop n rest)) 0 next ])
     (scan_pairs xs rest (n + 1) r)
 
+-- Process the first complete pair, then continue on the untouched suffix.
+abbrev pub step_pair : wire.Bytes → ℕ → Raw → Result Raw model-Error
+step_pair rest n r =
+    let suffix = drop n rest in let tail = drop 1 suffix in
+    cond (eqb (length suffix) 0) (apply r rest)
+        (elim (apply r (take n rest)) [ Err e ↦ Err e | Ok next ↦ scan_pairs tail tail 0 next ])
+
 abbrev pub collect : wire.Bytes → Result Raw model-Error
 collect body = scan_pairs body body 0 ([], [], [], [], [], [], [])
 

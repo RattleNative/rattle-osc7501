@@ -1,5 +1,5 @@
 from Rattle.osc7501.types use model-Report as Row
-from RattleGenerated.Prelude use None, ◌+◌
+from RattleGenerated.Prelude use None, ◌+◌, drop
 from Rattle.osc7501.specs.Store use tags_len, tags_append, tags_take, tags_drop
 from Prim.Native.Nat use zero, suc
 from RattleGenerated.Prelude use ℕ, List, true, false, ◌≡◌, ◌∷◌, take, eqb, [], refl, ◌++◌, length
@@ -50,4 +50,14 @@ pub missing : (rs : List Row) (key : List ℕ) (i : ℕ) →
 missing [] key i h = refl
 missing (r ∷ rs) key i h = grind (same_path, same_bytes, missing rs key (i + 1) (grind))
 
-pub ruleset default_tactic = (auto, missing, tags_len, tags_append, tags_take, tags_drop, same_bytes, drop_of_length-le, drop-append_of_le, drop-drop, drop-set_of_lt, length-drop, different_last, same_path, no_marker, normalize_append, octets_append, length-append, test_in, rejected_utf8, append-nil, append_assoc, strip_pad, strip_symbol, trim_space, trim_keep)
+pair_offset : (xs rest : List ℕ) (n : ℕ) (r : s.Raw) → drop n rest ≡ xs →
+    s.step_pair rest (s.first xs 58 n) r ≡ s.scan_pairs xs rest n r
+pair_offset [] rest n r h = grind
+pair_offset (b ∷ xs) rest n r h =
+    grind (pair_offset xs rest (n + 1) r (grind drop-drop))
+
+pub next_pair : (rest : List ℕ) (r : s.Raw) →
+    s.step_pair rest (s.first rest 58 0) r ≡ s.scan_pairs rest rest 0 r
+next_pair rest r = pair_offset rest rest 0 r refl
+
+pub ruleset default_tactic = (auto, next_pair, missing, tags_len, tags_append, tags_take, tags_drop, same_bytes, drop_of_length-le, drop-append_of_le, drop-drop, drop-set_of_lt, length-drop, different_last, same_path, no_marker, normalize_append, octets_append, length-append, test_in, rejected_utf8, append-nil, append_assoc, strip_pad, strip_symbol, trim_space, trim_keep)

@@ -115,8 +115,8 @@ parser-first = record {
 
 abbrev pub parser-collect {𝓁} : parser-collect-given {𝓁, _}
 parser-collect = record {
-    loop-b = λ now. (now.width + length now.b-iterator ≡ length now.rest.now) ×
-        (scan_pairs now.b-iterator now.rest.now now.width (view now.raw) ≡ collect now.body.now);
+    loop-rest = λ now. scan_pairs now.rest.now now.rest.now 0 (view now.raw) ≡ collect now.body.now;
+    loop-rest-measure = λ now. length now.rest;
 }
 
 abbrev pub text-single_line {𝓁} : text-single_line-given {𝓁, _}
