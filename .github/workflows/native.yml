@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: native-${{ github.ref }}
@@ -108,7 +109,27 @@ jobs:
           bench/borrowed/run.sh 1000
           bench/simd/run.sh 1000
           python3 bench/test_track.py
-          python3 bench/track.py >> "$GITHUB_STEP_SUMMARY"
+      - name: Compare timings with the last successful main push
+        if: matrix.suite == 'verify'
+        working-directory: protocol
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          baseline=()
+          if run=$(gh run list --workflow native.yml --branch main --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty') &&
+             [[ -n "$run" ]] &&
+             gh run download "$run" --name timings --dir build/previous-timings; then
+            baseline=(--baseline build/previous-timings/timings.json)
+          else
+            echo "No prior timing artifact available" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          python3 bench/track.py --save build/timings.json "${baseline[@]}" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        if: matrix.suite == 'verify'
+        with:
+          name: timings
+          path: protocol/build/timings.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@v6
         if: matrix.suite == 'verify' || matrix.suite == 'rebuild'
         with:
