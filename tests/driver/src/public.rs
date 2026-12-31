@@ -176,7 +176,7 @@ fn feature_detection() {
 fn report_chunks() {
     use osc7501::{Output, Scanner};
 
-    for text in ["✓", "✓a", "✓ab"] {
+    for text in ["✓", "✓a", "✓ab", "<", "<<<", ">>>", "???"] {
         for end in [Terminator::St, Terminator::Bel] {
             let mut report = Report::new(State::Working);
             report.app = Some("agent-1".to_string());
