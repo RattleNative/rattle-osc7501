@@ -233,3 +233,45 @@ The optimized x86-64 build used SIMD for the minimum-byte check. If a body
 contains any byte at or below ESC, including a permitted tab, the decoder
 also scans for the exact forbidden controls. The timed reports above take
 the fast path. The fallback is covered by unit and mutation tests.
+
+### Windowed Store and decoder measurements for 84011a3
+
+The same Linux host and local Rattle checkout ran both binaries from
+`5c21daf` and `84011a3` with the unchanged native benchmark. The table shows
+median ns/op across 51 alternating pairs pinned to logical CPU 14. The
+default workloads used 100,000 operations per run and `--decode` used
+10,000. All paired checksums matched. A separate run on CPU 9 encountered
+contention during the extra decode cases and measured 4,884 and 2,683 ns
+for the long case. Timings depend on host load.
+
+| Workload | 5c21daf | 84011a3 |
+|---|---:|---:|
+| Encode | 54 | 52 |
+| Decode, 73-byte report | 95 | 79 |
+| Decode, short report | 27 | 25 |
+| Decode, repeated fields | 46 | 37 |
+| Decode, 1,920 bytes of text | 3,174 | 1,887 |
+| Scan | 254 | 237 |
+| Evict | 363 | 181 |
+
+Report processing now checks known field names and assigns accepted values
+in one step. Length limits still apply before an invalid value is ignored.
+Long wire values use a vectorizable alphabet check from 32 bytes onward.
+Decoded printable ASCII uses minimum and maximum byte checks. Other text
+still takes the exact control-character path. The Base64 quartet decoder
+itself is unchanged.
+
+### Experimental borrowed messages
+
+Run `bench/borrowed/check.sh` for the [Rust prototype](../bench/borrowed/mod.rs).
+It adds `decode_ref` to a temporary compatibility build under `build/borrowed`.
+An ID or app borrows the input frame. Title and message own decoded text.
+Call `into_owned()` to keep the result after releasing the frame.
+
+The differential workflow compares converted messages and exact errors
+with the owned decoder for 145 fixture bodies, both terminators and both
+directions. The probe verifies that ID and app point inside the frame,
+with zero allocations for the tested ID/app report and at most one for the
+73-byte report. It also watches the oldest message allocation across
+Store compactions to check immediate release. The borrowed API is experimental,
+outside the published interface and the native Rattle proof scope.
