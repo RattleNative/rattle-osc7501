@@ -189,7 +189,7 @@ fn next_colon(input: &[u8]) -> usize
         rest = tail;
     }
     while rest.len() >= 16 {
-        let offset = crate::lanes::colon(rest);
+        let offset = crate::lanes::find(rest, b':');
         if offset < 16 { return skipped + offset; }
         skipped += 16;
         rest = rest.split_at(16).1;

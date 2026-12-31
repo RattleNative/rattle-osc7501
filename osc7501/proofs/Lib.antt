@@ -19,7 +19,7 @@ from RattleGenerated.Prelude use Bool, ltb, cond, ◌≤◌
 from Rattle.core.specs.Numbers.Simd use leading_unset, any
 from native.List use length-take_of_le, replicate
 from std.List use zip_with
-from Rattle.osc7501.crate.needs use lanes-colon-returns-goal, lanes-colon-returns-clause-step-goal
+from Rattle.osc7501.crate.needs use lanes-find-returns-goal, lanes-find-returns-clause-step-goal
 from Rattle.osc7501.crate.needs use base64-block-quartet-a-requires-clause-packed-goal
 from Rattle.osc7501.crate.needs use base64-block-quartet-d-requires-clause-packed-goal
 from Rattle.osc7501.crate.needs use base64-block-quartet-j-requires-clause-packed-goal
@@ -73,46 +73,46 @@ pub next_pair : (rest : List ℕ) (r : s.Raw) →
     s.step_pair rest (s.first rest 58 0) r ≡ s.scan_pairs rest rest 0 r
 next_pair rest r = pair_offset rest rest 0 r refl
 
-first_plus : (xs : List ℕ) (i : ℕ) → s.first xs 58 (i + 1) ≡ 1 + s.first xs 58 i
-first_plus [] i = grind
-first_plus (b ∷ bs) i = grind (first_plus bs (i + 1))
+first_plus : (sep : ℕ) (xs : List ℕ) (i : ℕ) → s.first xs sep (i + 1) ≡ 1 + s.first xs sep i
+first_plus sep [] i = grind
+first_plus sep (b ∷ bs) i = grind (first_plus sep bs (i + 1))
 
 skip_front : (xs ys : List ℕ) → s.store.has 58 xs ≡ false →
     s.first (xs ++ ys) 58 0 ≡ length xs + s.first ys 58 0
 skip_front [] ys h = grind
-skip_front (b ∷ bs) ys h = grind (first_plus (bs ++ ys) 0, skip_front bs ys (grind))
+skip_front (b ∷ bs) ys h = grind (first_plus 58 (bs ++ ys) 0, skip_front bs ys (grind))
 
 pub skip_block : (xs : List ℕ) (n : ℕ) → s.store.has 58 (take n xs) ≡ false →
     s.first xs 58 0 ≡ length (take n xs) + s.first (drop n xs) 58 0
 skip_block xs n h = grind (skip_front (take n xs) (drop n xs) h, take-append-drop n xs)
 
 
-abbrev hits : List ℕ → List Bool
-hits xs = zip_with eqb xs (replicate (length xs) 58)
+abbrev hits : ℕ → List ℕ → List Bool
+hits sep xs = zip_with eqb xs (replicate (length xs) sep)
 
-first_hits : (xs : List ℕ) → leading_unset (hits xs) ≡ s.first xs 58 0
+first_hits : (sep : ℕ) (xs : List ℕ) → leading_unset (hits sep xs) ≡ s.first xs sep 0
 unfolding zip_with replicate
-first_hits [] = refl
-first_hits (x ∷ xs) = grind (first_hits xs, first_plus xs 0)
+first_hits sep [] = refl
+first_hits sep (x ∷ xs) = grind (first_hits sep xs, first_plus sep xs 0)
 
-absent_hits : (xs : List ℕ) → any (hits xs) ≡ false → s.first xs 58 0 ≡ length xs
+absent_hits : (sep : ℕ) (xs : List ℕ) → any (hits sep xs) ≡ false → s.first xs sep 0 ≡ length xs
 unfolding zip_with replicate
-absent_hits [] h = refl
-absent_hits (x ∷ xs) h = grind (absent_hits xs (grind), first_plus xs 0)
+absent_hits sep [] h = refl
+absent_hits sep (x ∷ xs) h = grind (absent_hits sep xs (grind), first_plus sep xs 0)
 
-pub lanes-colon-returns {𝓁} : lanes-colon-returns-goal {𝓁}
-lanes-colon-returns known =
+pub lanes-find-returns {𝓁} : lanes-find-returns-goal {𝓁}
+lanes-find-returns known =
     let xs = take 16 known.args.input.now in
-    grind (first_hits xs, absent_hits xs, length-take_of_le 16 known.args.input.now)
+    grind (first_hits known.args.sep xs, absent_hits known.args.sep xs, length-take_of_le 16 known.args.input.now)
 
-pub first_chunk : (xs ys : List ℕ) → s.first (xs ++ ys) 58 0 ≡
-    cond (ltb (s.first xs 58 0) (length xs)) (s.first xs 58 0) (length xs + s.first ys 58 0)
-first_chunk [] ys = grind
-first_chunk (x ∷ xs) ys = grind (first_chunk xs ys, first_plus xs 0, first_plus (xs ++ ys) 0)
+pub first_chunk : (sep : ℕ) (xs ys : List ℕ) → s.first (xs ++ ys) sep 0 ≡
+    cond (ltb (s.first xs sep 0) (length xs)) (s.first xs sep 0) (length xs + s.first ys sep 0)
+first_chunk sep [] ys = grind
+first_chunk sep (x ∷ xs) ys = grind (first_chunk sep xs ys, first_plus sep xs 0, first_plus sep (xs ++ ys) 0)
 
-pub head16 : (xs : List ℕ) → 16 ≤ length xs → s.first xs 58 0 ≡
-    cond (ltb (s.first (take 16 xs) 58 0) 16) (s.first (take 16 xs) 58 0) (16 + s.first (drop 16 xs) 58 0)
-head16 xs h = grind (first_chunk (take 16 xs) (drop 16 xs), take-append-drop 16 xs, length-take_of_le 16 xs h)
+pub head16 : (sep : ℕ) (xs : List ℕ) → 16 ≤ length xs → s.first xs sep 0 ≡
+    cond (ltb (s.first (take 16 xs) sep 0) 16) (s.first (take 16 xs) sep 0) (16 + s.first (drop 16 xs) sep 0)
+head16 sep xs h = grind (first_chunk sep (take 16 xs) (drop 16 xs), take-append-drop 16 xs, length-take_of_le 16 xs h)
 
 pub ruleset default_tactic = (auto, packed_join, check, partition, extend_prefix, first_block, correct, drop-take, take-take, map-take, map-drop, skip_block, next_pair, missing, tags_len, tags_append, tags_take, tags_drop, same_bytes, drop_of_length-le, drop-append_of_le, drop-drop, drop-set_of_lt, length-drop, different_last, same_path, no_marker, normalize_append, octets_append, length-append, test_in, rejected_utf8, append-nil, append_assoc, strip_pad, strip_symbol, trim_space, trim_keep)
 
@@ -139,7 +139,7 @@ pub base64-block-quartet-j-requires-clause-packed {𝓁} : base64-block-quartet-
 base64-block-quartet-j-requires-clause-packed known =
     grind (known.pack-packed.ensures.value 3 omega, drop-drop, length-drop, take_of_length-le)
 
-pub lanes-colon-returns-clause-step {𝓁} : lanes-colon-returns-clause-step-goal {𝓁}
-lanes-colon-returns-clause-step known =
+pub lanes-find-returns-clause-step {𝓁} : lanes-find-returns-clause-step-goal {𝓁}
+lanes-find-returns-clause-step known =
     let xs = take 16 known.args.input.now in
-    grind (first_hits xs, absent_hits xs, length-take_of_le 16 known.args.input.now, head16 known.args.input.now)
+    grind (first_hits known.args.sep xs, absent_hits known.args.sep xs, length-take_of_le 16 known.args.input.now, head16 known.args.sep known.args.input.now)

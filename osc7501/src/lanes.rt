@@ -46,12 +46,12 @@ pub(crate) fn pack(ds: &[u8; 16]) -> [u8; 16]
 }
 
 #[inline(always)]
-pub(crate) fn colon(input: &[u8]) -> usize
+pub(crate) fn find(input: &[u8], sep: u8) -> usize
     requires { 16 ≤ length input.now }
-    ensures { result ≡ specs.first (take 16 input.now) 58 0 }
+    ensures { result ≡ specs.first (take 16 input.now) sep 0 }
     ensures bound { result ≤ 16 }
-    ensures step { specs.first input.now 58 0 ≡ cond (ltb result 16) result (16 + specs.first (drop 16 input.now) 58 0) }
+    ensures step { specs.first input.now sep 0 ≡ cond (ltb result 16) result (16 + specs.first (drop 16 input.now) sep 0) }
 {
     let block = u8x16::from_slice(input);
-    block.simd_eq(u8x16::splat(b':')).first_set().unwrap_or(16)
+    block.simd_eq(u8x16::splat(sep)).first_set().unwrap_or(16)
 }
