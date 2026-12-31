@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.osc7501.crate.given use records-contains-given, records-tag-given, records-index-given, store-impl-Store-get-given, scan-impl-Scanner-feed-given, encode-states-given, encode-kinds-given, caps-capabilities-given, caps-list-given, text-single_line-given, parser-collect-given, parser-first-given, parser-key-given, parser-long_value-given, parser-value-given, parser-intact-given, wire-trim-given, base64-strip-given, base64-recover-given, base64-append-given, valid_app-given, valid_id-given, percent-given, in_subtree-given, records-locate-given, records-ended-given, records-clear-given, records-resolve-given
+from Rattle.osc7501.crate.given use parser-has_colon-given, parser-next_colon-given, records-contains-given, records-tag-given, records-index-given, store-impl-Store-get-given, scan-impl-Scanner-feed-given, encode-states-given, encode-kinds-given, caps-capabilities-given, caps-list-given, text-single_line-given, parser-collect-given, parser-first-given, parser-key-given, parser-long_value-given, parser-value-given, parser-intact-given, wire-trim-given, base64-strip-given, base64-recover-given, base64-append-given, valid_app-given, valid_id-given, percent-given, in_subtree-given, records-locate-given, records-ended-given, records-clear-given, records-resolve-given
 from Rattle.osc7501.specs use Field, active, lookup, pending, feed, words, cap_pairs, reply, cap_words, cap_list, line, scan_pairs, collect, view, first, left_trim, intact, value_bytes, lowercase, right_trim, trim, segment, valid_app as app_name, path, valid, decimal, percent as percentage, subtree, matches_path
 from Rattle.osc7501.specs.Tokens use state, kind
 from Rattle.osc7501.specs.Base64 use padded, prefix, recover, strip
@@ -180,4 +180,16 @@ records-index = record {
 abbrev pub records-contains {𝓁} : records-contains-given {𝓁, _}
 records-contains = record {
     loop-t = λ now. (now.found || has now.needle now.t-iterator) ≡ has now.needle now.tags.now;
+}
+
+abbrev pub parser-has_colon {𝓁} : parser-has_colon-given {𝓁, _}
+parser-has_colon = record {
+    loop-b = λ now. (now.found || has 58 now.b-iterator) ≡ has 58 now.block.now;
+}
+
+abbrev pub parser-next_colon {𝓁} : parser-next_colon-given {𝓁, _}
+parser-next_colon = record {
+    loop-rest = λ now. (now.skipped + length now.rest.now ≡ length now.input.now) ×
+        (now.skipped + first now.rest.now 58 0 ≡ first now.input.now 58 0);
+    loop-rest-measure = λ now. length now.rest;
 }

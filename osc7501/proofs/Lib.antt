@@ -5,7 +5,7 @@ from Prim.Native.Nat use zero, suc
 from RattleGenerated.Prelude use ℕ, List, true, false, ◌≡◌, ◌∷◌, take, eqb, [], refl, ◌++◌, length
 use Rattle.osc7501.specs as s
 use Rattle.osc7501.specs.Tokens as tok
-from native.List use length-append, drop_of_length-le, drop-append_of_le, drop-drop, drop-set_of_lt, length-drop
+from native.List use take-append-drop, length-append, drop_of_length-le, drop-append_of_le, drop-drop, drop-set_of_lt, length-drop
 from Rattle.core.specs.Lemmas.Text.Str use test_in
 from RattleGenerated.Prelude use ThisTarget
 pub mod Roundtrip
@@ -60,4 +60,17 @@ pub next_pair : (rest : List ℕ) (r : s.Raw) →
     s.step_pair rest (s.first rest 58 0) r ≡ s.scan_pairs rest rest 0 r
 next_pair rest r = pair_offset rest rest 0 r refl
 
-pub ruleset default_tactic = (auto, next_pair, missing, tags_len, tags_append, tags_take, tags_drop, same_bytes, drop_of_length-le, drop-append_of_le, drop-drop, drop-set_of_lt, length-drop, different_last, same_path, no_marker, normalize_append, octets_append, length-append, test_in, rejected_utf8, append-nil, append_assoc, strip_pad, strip_symbol, trim_space, trim_keep)
+first_plus : (xs : List ℕ) (i : ℕ) → s.first xs 58 (i + 1) ≡ 1 + s.first xs 58 i
+first_plus [] i = grind
+first_plus (b ∷ bs) i = grind (first_plus bs (i + 1))
+
+skip_front : (xs ys : List ℕ) → s.store.has 58 xs ≡ false →
+    s.first (xs ++ ys) 58 0 ≡ length xs + s.first ys 58 0
+skip_front [] ys h = grind
+skip_front (b ∷ bs) ys h = grind (first_plus (bs ++ ys) 0, skip_front bs ys (grind))
+
+pub skip_block : (xs : List ℕ) (n : ℕ) → s.store.has 58 (take n xs) ≡ false →
+    s.first xs 58 0 ≡ length (take n xs) + s.first (drop n xs) 58 0
+skip_block xs n h = grind (skip_front (take n xs) (drop n xs) h, take-append-drop n xs)
+
+pub ruleset default_tactic = (auto, skip_block, next_pair, missing, tags_len, tags_append, tags_take, tags_drop, same_bytes, drop_of_length-le, drop-append_of_le, drop-drop, drop-set_of_lt, length-drop, different_last, same_path, no_marker, normalize_append, octets_append, length-append, test_in, rejected_utf8, append-nil, append_assoc, strip_pad, strip_symbol, trim_space, trim_keep)

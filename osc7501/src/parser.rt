@@ -161,11 +161,32 @@ fn apply<'a>(raw: &mut Raw<'a>, pair: &'a [u8]) -> Result<(), Error>
     Ok(())
 }
 
-fn boundary(rest: &[u8], _raw: &Raw<'_>) -> usize
-    ensures { specs.step_pair rest.now result (specs.view _raw.now) ≡ specs.scan_pairs rest.now rest.now 0 (specs.view _raw.now) }
-    ensures bound { result ≤ length rest.now }
+fn has_colon(block: &[u8]) -> bool
+    ensures { result ≡ specs.store.has 58 block.now }
 {
-    first(rest, b':')
+    let mut found = false;
+    for &b in block {
+        found = found | (b == b':');
+    }
+    found
+}
+
+// Skip only complete blocks with no separator. The first matching block
+// and the short tail use the exact first-byte search.
+fn next_colon(input: &[u8]) -> usize
+    ensures step { (r : specs.Raw) → specs.step_pair input.now result r ≡ specs.scan_pairs input.now input.now 0 r }
+    ensures { result ≡ specs.first input.now 58 0 }
+    ensures bound { result ≤ length input.now }
+{
+    let mut rest = input;
+    let mut skipped = 0usize;
+    while rest.len() >= 128 {
+        let (block, tail) = rest.split_at(128);
+        if has_colon(block) { break; }
+        skipped += 128;
+        rest = tail;
+    }
+    skipped + first(rest, b':')
 }
 
 pub(crate) fn collect(body: &[u8]) -> Result<Raw<'_>, Error>
@@ -174,7 +195,7 @@ pub(crate) fn collect(body: &[u8]) -> Result<Raw<'_>, Error>
     let mut raw = Raw { state: b"", id: b"", kind: b"", progress: b"", app: b"", title: b"", msg: b"" };
     let mut rest = body;
     while !rest.is_empty() {
-        let width = boundary(rest, &raw);
+        let width = next_colon(rest);
         let (pair, tail) = rest.split_at(width);
         if tail.is_empty() { break; }
         apply(&mut raw, pair)?;

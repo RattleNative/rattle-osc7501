@@ -76,6 +76,7 @@ if __name__ == "__main__":
     reject("src/parser.rt", "b > b'9'", "b > b'8'", "`parser-value` has goals")
     reject("src/lib.rt", "specs.value_bytes id.now ≡ true", "specs.value_bytes id.now ≡ false",
            "`valid_id` has goals")
+    reject("src/parser.rt", "skipped += 128", "skipped += 127", "`parser-next_colon` has goals")
     reject("src/parser.rt", "b == sep", "b != sep", "`parser-first` has goals")
     reject("src/parser.rt", "k.len() > 16 {\n", "k.len() > 17 {\n", "`parser-field` has goals")
     reject("src/parser.rt", "raw.msg = v", "raw.title = v", "`parser-apply` has goals")

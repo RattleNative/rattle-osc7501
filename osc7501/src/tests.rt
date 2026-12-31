@@ -840,3 +840,23 @@ fn suffix_collisions_survive_updates_eviction_and_filtering()
     store.apply(Message::Report(r)).unwrap();
     assert_eq!(store.records().len(), 1);
 }
+
+#[test]
+#[partial]
+fn pair_boundaries_across_vector_blocks()
+{
+    for n in [127, 128, 129, 255, 256, 257, 1024, 4050] {
+        let mut body = b"extra=".to_vec();
+        body.resize(n, b'a');
+        body.extend_from_slice(b"::state=working:progress=45::");
+        let mut report = Report::new(State::Working);
+        report.progress = Some(45);
+        assert_eq!(decode_body(&body, Terminator::St, Direction::ToTerminal),
+                   Ok(Message::Report(report)));
+        body.truncate(n);
+        body.extend_from_slice(b":id=!:id=x:state=done");
+        assert_eq!(decode_body(&body, Terminator::St, Direction::ToTerminal), Err(Error::Id));
+        body.push(27);
+        assert_eq!(decode_body(&body, Terminator::St, Direction::ToTerminal), Err(Error::Framing));
+    }
+}
