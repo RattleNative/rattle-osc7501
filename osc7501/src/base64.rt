@@ -169,6 +169,46 @@ pub(crate) fn append(out: &mut Vec<u8>, input: &[u8])
     }
 }
 
+// Input witnesses which symbols produced these lanes. Only the classified
+// digits are needed to assemble the three output bytes.
+#[inline(always)]
+fn quartet(input: &[u8], ds: &[u8]) -> Option<(u8, u8, u8)>
+    requires { 4 ≤ length input.now }
+    requires lanes { ds.now ≡ specs.lanes.digits (take 4 input.now) }
+    ensures { specs.base64.recover input.now ≡ elim result [ None ↦ None | Some p ↦ specs.base64.prefix [ p.0, p.1, p.2 ] (specs.base64.recover (drop 4 input.now)) ] }
+{
+    let Some((_, a)) = input.split_first() else { return None; };
+    let Some((_, b)) = a.split_first() else { return None; };
+    let Some((_, c)) = b.split_first() else { return None; };
+    let Some((_, _)) = c.split_first() else { return None; };
+    join(ds[0], ds[1], ds[2], ds[3])
+}
+
+#[inline(always)]
+fn block(input: &[u8]) -> Option<[u8; 12]>
+    requires { 16 ≤ length input.now }
+    ensures { specs.base64.recover input.now ≡ elim result [ None ↦ None | Some bytes ↦ specs.base64.prefix bytes (specs.base64.recover (drop 16 input.now)) ] }
+{
+    let ds = crate::lanes::digits(input);
+    let (d0, digits) = ds.split_at(4);
+    let (a, b, c) = quartet(input, d0)?;
+    let rest = input.split_at(4).1;
+    let (d1, digits) = digits.split_at(4);
+    let (d, e, f) = quartet(rest, d1)?;
+    let rest = rest.split_at(4).1;
+    let (d2, d3) = digits.split_at(4);
+    let (g, h, i) = quartet(rest, d2)?;
+    let (j, k, l) = quartet(rest.split_at(4).1, d3)?;
+    Some([a, b, c, d, e, f, g, h, i, j, k, l])
+}
+
+#[inline(always)]
+fn extend(out: &mut Vec<u8>, bytes: &[u8])
+    ensures { out.new ≡ out.old ++ bytes.now }
+{
+    out.extend_from_slice(bytes);
+}
+
 /// Decode unpadded symbols, including the unused bits of a short final group.
 #[total]
 pub(crate) fn recover(input: &[u8], size: usize) -> Option<Vec<u8>>
@@ -176,6 +216,10 @@ pub(crate) fn recover(input: &[u8], size: usize) -> Option<Vec<u8>>
 {
     let mut out = Vec::with_capacity(size);
     let mut rest = input;
+    while rest.len() >= 16 {
+        extend(&mut out, &block(rest)?);
+        rest = rest.split_at(16).1;
+    }
     while let Some((&w, after_w)) = rest.split_first() {
         let Some((&x, after_x)) = after_w.split_first() else { return None; };
         let Some((&y, after_y)) = after_x.split_first() else {

@@ -1,3 +1,4 @@
+from std.List use append_assoc
 -- Standard Base64 alphabet. 64 marks an invalid input character.
 from RattleGenerated.Prelude use
     Bool, length, false, ◌++◌, not, ◌||◌, Option, Some, None, cond, eqb, leb, ltb, ℕ, ◌&&◌, ◌+◌, ◌-◌, ◌<◌, ◌≡◌, ◌*◌, ◌/◌, ◌%◌, List, [], ◌∷◌, ⊤, refl
@@ -164,3 +165,8 @@ pub bounded_roundtrip : (xs : List ℕ) (limit : ℕ) → bytes xs →
     decode (padded xs) limit ≡ cond (leb (length xs) limit) (Some xs) None
 bounded_roundtrip xs limit h =
     rw (strip_padded xs h, (sizes xs).0, roundtrip xs h)
+
+pub extend_prefix : (xs ys : List ℕ) (tail : Option (List ℕ)) →
+    prefix (xs ++ ys) tail ≡ prefix xs (prefix ys tail)
+extend_prefix xs ys None = refl
+extend_prefix xs ys (Some zs) = grind append_assoc

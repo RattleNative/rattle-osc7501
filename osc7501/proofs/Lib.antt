@@ -16,11 +16,11 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 
 from Rattle.core.specs.Lemmas.Auto use auto
 from Rattle.osc7501.specs.Lanes use first_block, correct
-from native.List use map-take, map-drop
+from native.List use map-take, map-drop, drop-take, take-take
 from std.List use append-nil, append_assoc
 
 from Rattle.osc7501.specs use normalize_append, octets_append, rejected_utf8, trim_space, trim_keep
-from Rattle.osc7501.specs.Base64 use strip_pad, strip_symbol
+from Rattle.osc7501.specs.Base64 use extend_prefix, strip_pad, strip_symbol
 
 pub no_marker : (n b : ℕ) (xs : List ℕ) → s.space b ≡ false → eqb b 63 ≡ false →
     tok.same (s.trim (take n (b ∷ xs))) [ 63 ] ≡ false
@@ -75,4 +75,4 @@ pub skip_block : (xs : List ℕ) (n : ℕ) → s.store.has 58 (take n xs) ≡ fa
     s.first xs 58 0 ≡ length (take n xs) + s.first (drop n xs) 58 0
 skip_block xs n h = grind (skip_front (take n xs) (drop n xs) h, take-append-drop n xs)
 
-pub ruleset default_tactic = (auto, first_block, correct, map-take, map-drop, skip_block, next_pair, missing, tags_len, tags_append, tags_take, tags_drop, same_bytes, drop_of_length-le, drop-append_of_le, drop-drop, drop-set_of_lt, length-drop, different_last, same_path, no_marker, normalize_append, octets_append, length-append, test_in, rejected_utf8, append-nil, append_assoc, strip_pad, strip_symbol, trim_space, trim_keep)
+pub ruleset default_tactic = (auto, extend_prefix, first_block, correct, drop-take, take-take, map-take, map-drop, skip_block, next_pair, missing, tags_len, tags_append, tags_take, tags_drop, same_bytes, drop_of_length-le, drop-append_of_le, drop-drop, drop-set_of_lt, length-drop, different_last, same_path, no_marker, normalize_append, octets_append, length-append, test_in, rejected_utf8, append-nil, append_assoc, strip_pad, strip_symbol, trim_space, trim_keep)

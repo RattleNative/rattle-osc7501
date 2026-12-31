@@ -895,3 +895,40 @@ fn every_base64_byte_in_every_lane()
         }
     }
 }
+
+#[test]
+#[partial]
+fn base64_blocks_tails_and_rejection()
+{
+    use crate::base64::{append, decode};
+    for n in 0..=97 {
+        let mut bytes = Vec::new();
+        for i in 0..n {
+            bytes.push((i * 173 + n * 31) as u8);
+        }
+        let mut encoded = Vec::new();
+        append(&mut encoded, &bytes);
+        assert_eq!(decode(&encoded, n), Some(bytes.clone()));
+        if n > 0 { assert_eq!(decode(&encoded, n - 1), None); }
+        while encoded.last() == Some(&b'=') { encoded.pop(); }
+        assert_eq!(decode(&encoded, n), Some(bytes));
+    }
+    let mut symbols = vec![b'A'; 68];
+    for i in 0..symbols.len() {
+        for bad in [0, b'-', b'_', 255] {
+            symbols[i] = bad;
+            assert_eq!(decode(&symbols, 51), None);
+        }
+        symbols[i] = b'A';
+    }
+    for i in 0..67 {
+        symbols[i] = b'=';
+        assert_eq!(decode(&symbols, 51), None);
+        symbols[i] = b'A';
+    }
+    for suffix in ["AB==", "AB", "AAB=", "AAB", "A", "=AAA"] {
+        let mut input = vec![b'A'; 64];
+        input.extend_from_slice(suffix.as_bytes());
+        assert_eq!(decode(&input, 64), None);
+    }
+}
