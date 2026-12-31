@@ -62,6 +62,7 @@ fn app_grammar()
 #[total]
 pub fn valid_id(id: &[u8]) -> bool
     ensures { result ≡ specs.valid id.now }
+    ensures bytes { result ≡ true → specs.value_bytes id.now ≡ true }
 {
     if id.len() > 128 { return false; }
     let mut depth = 1u8;

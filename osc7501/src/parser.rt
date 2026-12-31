@@ -83,7 +83,10 @@ pub(crate) fn field(pair: &[u8], is_report: bool) -> Result<Option<(&[u8], &[u8]
         return Ok(None);
     }
     if is_report {
-        if k == b"id" && !valid_id(v) { return Err(Error::Id); }
+        if k == b"id" {
+            if !valid_id(v) { return Err(Error::Id); }
+            return Ok(Some((k, v)));
+        }
         if k == b"app" && v.len() > 32 { return Err(Error::Limit); }
         if k == b"title" && v.len() > 256 { return Err(Error::Limit); }
         if k == b"msg" && v.len() > 2732 { return Err(Error::Limit); }

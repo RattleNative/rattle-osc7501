@@ -6,7 +6,7 @@ from Rattle.osc7501.specs use Field, lookup, pending, feed, words, cap_pairs, re
 from Rattle.osc7501.specs.Tokens use state, kind
 from Rattle.osc7501.specs.Base64 use padded, prefix, recover, strip
 from Rattle.osc7501.specs.Store use address, find, keep, survives, resolve
-from RattleGenerated.Prelude use ◌≡◌, ◌≤◌, length, ◌+◌, ◌++◌, false, not, None, Some
+from RattleGenerated.Prelude use ◌≡◌, ◌≤◌, length, ◌+◌, ◌++◌, false, true, not, None, Some
 
 abbrev pub valid_app {𝓁} : valid_app-given {𝓁, _}
 valid_app = record {
@@ -15,7 +15,8 @@ valid_app = record {
 
 abbrev pub valid_id {𝓁} : valid_id-given {𝓁, _}
 valid_id = record {
-    loop-b = λ now. path now.depth now.width now.b-iterator ≡ valid now.id.now;
+    loop-b = λ now. (path now.depth now.width now.b-iterator ≡ valid now.id.now) ×
+        (value_bytes now.b-iterator ≡ true → value_bytes now.id.now ≡ true);
 }
 
 abbrev pub percent {𝓁} : percent-given {𝓁, _}
