@@ -52,6 +52,20 @@ fn address(id: &Option<String>) -> &[u8]
     }
 }
 
+// Shared prefixes are common in hierarchical IDs. Reject different
+// suffixes before walking the prefix.
+fn equal_path(x: &[u8], y: &[u8]) -> bool
+    ensures { result ≡ specs.tokens.same x.now y.now }
+{
+    if x.len() != y.len() { return false; }
+    if let Some((&a, _)) = x.split_last() {
+        if let Some((&b, _)) = y.split_last() {
+            if a != b { return false; }
+        }
+    }
+    x == y
+}
+
 fn locate(rows: &[Report], id: &Option<String>) -> Option<usize>
     ensures { result ≡ specs.store.find specs.subtree rows.now (specs.store.address id.now) 0 }
 {
@@ -59,7 +73,7 @@ fn locate(rows: &[Report], id: &Option<String>) -> Option<usize>
     let mut i = 0usize;
     for row in rows {
         let path = address(&row.id);
-        if path == key {
+        if equal_path(path, key) {
             return Some(i);
         }
         i += 1;
