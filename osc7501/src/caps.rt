@@ -1,5 +1,5 @@
 //! Capability lists retain order and duplicates, ignoring unknown tokens.
-use crate::{Capabilities, State, Kind, Error, Message};
+use crate::{Capabilities, State, Kind, Error, MessageRef};
 
 fn token(mut caps: Capabilities, states: bool, word: &[u8]) -> Capabilities
     ensures { result ≡ specs.cap_token caps states word.now }
@@ -55,8 +55,8 @@ fn apply(caps: Capabilities, pair: &[u8]) -> Result<Capabilities, Error>
 }
 
 // The validated feature marker "?" has no '=' and is ignored by field().
-pub(crate) fn capabilities(body: &[u8]) -> Result<Message, Error>
-    ensures { result ≡ specs.reply body.now }
+pub(crate) fn capabilities(body: &[u8]) -> Result<MessageRef<'_>, Error>
+    ensures { specs.owned_result result ≡ specs.reply body.now }
 {
     let mut caps = defaults();
     let mut rest = body;
@@ -71,5 +71,5 @@ pub(crate) fn capabilities(body: &[u8]) -> Result<Message, Error>
             width += 1;
         }
     }
-    Ok(Message::Reply(apply(caps, rest)?))
+    Ok(MessageRef::Reply(apply(caps, rest)?))
 }

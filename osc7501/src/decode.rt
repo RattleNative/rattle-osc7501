@@ -10,6 +10,50 @@ pub enum Direction {
     ToProgram,
 }
 
+/// ID and app point into the input. Decoded Base64 text owns its storage.
+#[derive(Drop)]
+#[derive(Debug, PartialEq, Eq)]
+pub struct ReportRef<'a> {
+    pub state: State,
+    pub id: Option<&'a str>,
+    pub kind: Option<Kind>,
+    pub progress: Option<u8>,
+    pub app: Option<&'a str>,
+    pub title: Option<String>,
+    pub msg: Option<String>,
+}
+
+#[derive(Drop)]
+#[derive(Debug, PartialEq, Eq)]
+pub enum MessageRef<'a> {
+    Report(ReportRef<'a>),
+    Clear(Option<&'a str>),
+    Query,
+    Reply(Capabilities),
+}
+
+impl<'a> MessageRef<'a> {
+    /// Copy borrowed fields and move the already decoded text.
+    pub fn into_owned(self) -> Message
+        ensures { result ≡ specs.owned self }
+    {
+        match self {
+            Self::Report(r) => Message::Report(Report {
+                state: r.state,
+                id: own(r.id),
+                kind: r.kind,
+                progress: r.progress,
+                app: own(r.app),
+                title: r.title,
+                msg: r.msg,
+            }),
+            Self::Clear(id) => Message::Clear(own(id)),
+            Self::Query => Message::Query,
+            Self::Reply(caps) => Message::Reply(caps),
+        }
+    }
+}
+
 fn decoded(s: &[u8], limit: usize, error: Error) -> Result<Option<String>, Error>
     ensures { result ≡ specs.optional_text s.now limit error }
 {
@@ -19,8 +63,8 @@ fn decoded(s: &[u8], limit: usize, error: Error) -> Result<Option<String>, Error
     Ok(Some(text::decode(s, limit).ok_or(error)?))
 }
 
-fn report(body: &[u8]) -> Result<Message, Error>
-    ensures { result ≡ specs.decode_report body.now }
+fn report(body: &[u8]) -> Result<MessageRef<'_>, Error>
+    ensures { specs.owned_result result ≡ specs.decode_report body.now }
 {
     let raw = crate::parser::collect(body)?;
     let id = identifier(raw.id)?;
@@ -47,24 +91,24 @@ fn own(id: Option<&str>) -> Option<String>
     }
 }
 
-fn finish(raw: crate::parser::Raw<'_>, id: Option<&str>, title: Option<String>, msg: Option<String>) -> Result<Message, Error>
-    ensures { result ≡ specs.finish_report (specs.view raw) (elim id [ None ↦ None | Some s ↦ Some s.now ]) title msg }
+fn finish<'a>(raw: crate::parser::Raw<'a>, id: Option<&'a str>, title: Option<String>, msg: Option<String>) -> Result<MessageRef<'a>, Error>
+    ensures { specs.owned_result result ≡ specs.finish_report (specs.view raw) (elim id [ None ↦ None | Some s ↦ Some s.now ]) title msg }
 {
     if raw.state == b"clear" {
-        return Ok(Message::Clear(own(id)));
+        return Ok(MessageRef::Clear(id));
     }
     let state = State::parse(raw.state).ok_or(Error::State)?;
     let app = if valid_app(raw.app) {
-        text::utf8(raw.app.to_vec())
+        std::str::from_utf8(raw.app).ok()
     } else {
         None
     };
     let kind = if state.allows_kind() { Kind::parse(raw.kind) } else { None };
     let n = percent(raw.progress);
     let progress = if state.allows_progress() && n <= 100 { Some(n) } else { None };
-    Ok(Message::Report(Report {
+    Ok(MessageRef::Report(ReportRef {
         state,
-        id: own(id),
+        id,
         app,
         kind,
         progress,
@@ -89,6 +133,12 @@ fn markers(body: &[u8]) -> (bool, bool)
 pub fn decode_body(body: &[u8], end: Terminator, direction: Direction) -> Result<Message, Error>
     ensures { result ≡ specs.decode_body body.now end direction }
 {
+    Ok(body_ref(body, end, direction)?.into_owned())
+}
+
+fn body_ref(body: &[u8], end: Terminator, direction: Direction) -> Result<MessageRef<'_>, Error>
+    ensures { specs.owned_result result ≡ specs.decode_body body.now end direction }
+{
     if body.len() > end.max_body() {
         return Err(Error::Limit);
     }
@@ -104,7 +154,7 @@ pub fn decode_body(body: &[u8], end: Terminator, direction: Direction) -> Result
             capabilities(body)
         }
         Direction::ToTerminal => {
-            if query { return Ok(Message::Query); }
+            if query { return Ok(MessageRef::Query); }
             if feature { return Err(Error::Framing); }
             report(body)
         }
@@ -117,4 +167,12 @@ pub fn decode(frame: &[u8], direction: Direction) -> Result<(Message, Terminator
 {
     let (body, end) = crate::wire::unframe(frame).ok_or(Error::Framing)?;
     Ok((decode_body(body, end, direction)?, end))
+}
+
+/// Decode one complete frame, borrowing ID and app until the input is released.
+pub fn decode_ref(frame: &[u8], direction: Direction) -> Result<(MessageRef<'_>, Terminator), Error>
+    ensures { elim result [ Err e ↦ Err e | Ok p ↦ Ok (specs.owned p.0, p.1) ] ≡ specs.decode frame.now direction }
+{
+    let (body, end) = crate::wire::unframe(frame).ok_or(Error::Framing)?;
+    Ok((body_ref(body, end, direction)?, end))
 }

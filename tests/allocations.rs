@@ -62,7 +62,6 @@ fn check_eviction() {
 
 fn main() {
     check_eviction();
-    #[cfg(borrowed)]
     check_borrowed();
     assert_eq!(measure(b"id=build/test:state=bad", 0), Err(Error::State));
     assert_eq!(measure(b"id=build/test:title=A", 0), Err(Error::Title));
@@ -82,7 +81,6 @@ fn main() {
     assert_eq!(report.msg.as_deref(), Some("Running tests"));
 }
 
-#[cfg(borrowed)]
 fn check_borrowed() {
     use osc7501::{MessageRef, decode, decode_ref};
     use std::io::Read;
@@ -108,17 +106,10 @@ fn check_borrowed() {
     assert_eq!(cases, 580);
     let frame = b"\x1b]7501;state=working:id=old:id=job:app=cli\x07";
     CALLS.store(0, Relaxed);
-    let (
-        MessageRef::Report {
-            id: Some(id),
-            app: Some(app),
-            ..
-        },
-        _,
-    ) = decode_ref(frame, Direction::ToTerminal).unwrap()
-    else {
+    let (MessageRef::Report(r), _) = decode_ref(frame, Direction::ToTerminal).unwrap() else {
         panic!()
     };
+    let (id, app) = (r.id.unwrap(), r.app.unwrap());
     assert_eq!(CALLS.load(Relaxed), 0);
     assert_eq!((id, app), ("job", "cli"));
     assert!(frame.as_ptr_range().contains(&id.as_ptr()));

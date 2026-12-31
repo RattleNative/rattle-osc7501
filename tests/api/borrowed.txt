@@ -1,0 +1,5 @@
+decode: # [derive (Debug , PartialEq , Eq)] pub enum MessageRef < 'a > { Report (ReportRef < 'a >) , Clear (Option < & 'a str >) , Query , Reply (Capabilities) , }
+decode: # [derive (Debug , PartialEq , Eq)] pub struct ReportRef < 'a > { pub state : State , pub id : Option < & 'a str > , pub kind : Option < Kind > , pub progress : Option < u8 > , pub app : Option < & 'a str > , pub title : Option < String > , pub msg : Option < String > }
+decode: fn decode_ref (frame : & [u8] , direction : Direction) -> Result < (MessageRef < '_ > , Terminator) , Error >
+decode: impl < 'a > MessageRef < 'a > { fn into_owned (self) -> Message ; }
+lib: pub use decode :: { decode_ref , MessageRef , ReportRef }

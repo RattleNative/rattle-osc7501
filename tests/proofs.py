@@ -87,9 +87,13 @@ if __name__ == "__main__":
            "`caps-apply` has goals")
     reject("src/decode.rt", "MAX_TITLE, Error::Title", "MAX_TITLE, Error::Message",
            "`decode-report` has goals")
+    reject("src/decode.rt", "body_ref(body, end, direction)?, end",
+           "body_ref(body, end, direction)?, Terminator::Bel", "`decode-decode_ref` has goals")
+    reject("src/decode.rt", "id: own(r.id)", "id: own(r.app)",
+           "`decode-impl-MessageRef-into_owned` has goals")
     reject("src/decode.rt", "body.len() > end", "body.len() >= end",
-           "`decode-decode_body` has goals")
-    reject("src/decode.rt", "direction)?, end", "direction)?, Terminator::St",
+           "`decode-body_ref` has goals")
+    reject("src/decode.rt", "decode_body(body, end, direction)?, end", "decode_body(body, end, direction)?, Terminator::St",
            "`decode-decode` has goals")
     reject("src/encode.rt", "frame(r, end)", "frame(r, Terminator::Bel)",
            "`encode-encode` has goals")

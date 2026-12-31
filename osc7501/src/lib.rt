@@ -20,6 +20,7 @@ mod tokens;
 mod wire;
 
 pub use decode::{decode, decode_body, Direction};
+pub use decode::{decode_ref, MessageRef, ReportRef};
 pub use encode::{encode, feature_probe};
 pub use model::{Capabilities, Error, Kind, Message, Report, State, Terminator, MAX_SEQUENCE, PREFIX};
 pub use scan::{Output, Scanner};

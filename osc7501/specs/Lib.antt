@@ -1,3 +1,4 @@
+from Rattle.osc7501.types use decode-MessageRef as Borrowed
 from Rattle.osc7501.types use store-Store as Physical, store-Event as Event, Prompt, ProcessExit, Reset, SoftReset
 from Rattle.osc7501.types use framing-Action
 from Rattle.osc7501.types use scan-Scanner as Scanner, model-Output as Output, Bytes as PassBytes, Sequence
@@ -444,6 +445,18 @@ optional_text xs limit e = cond (eqb (length xs) 0) (Ok None)
 abbrev pub identifier : wire.Bytes → Result Field model-Error
 identifier xs = cond (eqb (length xs) 0) (Ok None)
     (elim (utf8 xs) [ None ↦ Err Id | Some id ↦ Ok (Some id) ])
+
+abbrev pub owned : Borrowed → Msg
+owned (MakeReport r) = MakeReport (record { state = r.state; kind = r.kind; progress = r.progress;
+    title = r.title; msg = r.msg;
+    id = elim r.id [ None ↦ None | Some id ↦ Some id.now ];
+    app = elim r.app [ None ↦ None | Some app ↦ Some app.now ]; })
+owned (Clear id) = Clear (elim id [ None ↦ None | Some s ↦ Some s.now ])
+owned Query = Query
+owned (Reply caps) = Reply caps
+
+abbrev pub owned_result : Result Borrowed model-Error → Result Msg model-Error
+owned_result m = elim m [ Err e ↦ Err e | Ok b ↦ Ok (owned b) ]
 
 abbrev pub finish_report : Raw → Field → Field → Field → Result Msg model-Error
 finish_report r id title msg =

@@ -46,6 +46,7 @@ pub fn check() {
     reply_boundaries();
     decoder_boundaries();
     report_chunks();
+    borrowed_messages();
     prefix_eof();
     report_fields();
     optional_fields();
@@ -353,4 +354,28 @@ fn store_window() {
         store.apply(Message::Clear(Some("jobs".to_string()))).unwrap();
         assert!(store.records().is_empty());
     }
+}
+
+fn borrowed_messages() {
+    use osc7501::{MessageRef, decode_ref};
+    for body in ["state=working", "state=clear:id=x", "?", "?:states=idle", "state=bad",
+                 "state=working:id=x:id=y:app=cli:msg=YQ==", "id=!:msg=A", "state=clear:title=A"] {
+        for end in [Terminator::Bel, Terminator::St] {
+            let mut frame = osc7501::PREFIX.to_vec();
+            frame.extend_from_slice(body.as_bytes());
+            frame.extend_from_slice(end.bytes());
+            for dir in [Direction::ToTerminal, Direction::ToProgram] {
+                let owned = decode_ref(&frame, dir).map(|(m, t)| (m.into_owned(), t));
+                assert_eq!(owned, decode(&frame, dir));
+            }
+        }
+    }
+    assert_eq!(decode_ref(b"bad", Direction::ToTerminal), Err(Error::Framing));
+    let frame = b"\x1b]7501;state=working:id=build/test:app=cli:msg=YQ==\x07";
+    let (MessageRef::Report(r), _) = decode_ref(frame, Direction::ToTerminal).unwrap() else {
+        panic!()
+    };
+    assert_eq!(r.id, Some("build/test"));
+    assert_eq!(r.app, Some("cli"));
+    assert_eq!(r.msg.as_deref(), Some("a"));
 }
