@@ -27,6 +27,8 @@ pub use Rattle.osc7501.specs.Stream as stream
 pub mod Store
 pub use Rattle.osc7501.specs.Store as store
 pub mod Base64
+pub mod Lanes
+pub use Rattle.osc7501.specs.Lanes as lanes
 pub use Rattle.osc7501.specs.Base64 as base64
 
 -- ASCII [A-Za-z0-9_.+-]

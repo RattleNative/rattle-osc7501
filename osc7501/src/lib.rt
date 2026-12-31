@@ -6,6 +6,7 @@
 mod tests;
 
 mod base64;
+mod lanes;
 mod caps;
 mod decode;
 mod encode;

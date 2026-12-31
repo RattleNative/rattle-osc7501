@@ -1,0 +1,44 @@
+-- SIMD classification uses unsigned wrapping subtraction on each byte.
+from std.Path use ap
+from RattleGenerated.Prelude use ◌≤◌, ℕ, List, ◌∷◌, [], ◌≡◌, ◌%◌, ◌<◌, eqb, ltb, cond, length, refl
+from Rattle.core.specs.Numbers.Simd use select_lanes, u8, map
+from native.List use replicate, length-take_of_le, take
+from std.List use zip_with
+from Rattle.osc7501.specs.Base64 use digit
+
+abbrev pub lane : ℕ → ℕ
+lane b =
+    let upper = u8.sub b 65 in
+    let lower = u8.sub b 97 in
+    let number = u8.sub b 48 in
+    cond (ltb upper 26) upper
+    (cond (ltb lower 26) (u8.add lower 26)
+    (cond (ltb number 10) (u8.add number 52)
+    (cond (eqb b 43) 62 (cond (eqb b 47) 63 64))))
+
+pub correct : (b : ℕ) → b < 256 → lane b ≡ digit b
+correct b h = grind
+
+abbrev pub classify : ℕ → List ℕ → List ℕ
+classify n xs =
+    let fill = replicate n in
+    let upper = zip_with u8.sub xs (fill 65) in
+    let lower = zip_with u8.sub xs (fill 97) in
+    let number = zip_with u8.sub xs (fill 48) in
+    let slash = select_lanes (zip_with eqb xs (fill 47)) (fill 63) (fill 64) in
+    let plus = select_lanes (zip_with eqb xs (fill 43)) (fill 62) slash in
+    let nums = select_lanes (zip_with ltb number (fill 10)) (zip_with u8.add number (fill 52)) plus in
+    let small = select_lanes (zip_with ltb lower (fill 26)) (zip_with u8.add lower (fill 26)) nums in
+    select_lanes (zip_with ltb upper (fill 26)) upper small
+
+pub each : (xs : List ℕ) → classify (length xs) xs ≡ map lane xs
+unfolding select_lanes zip_with replicate
+each [] = refl
+each (b ∷ xs) = ap (λ tail. lane b ∷ tail) (each xs)
+
+abbrev pub digits : List ℕ → List ℕ
+digits xs = map lane xs
+
+pub first_block : (xs : List ℕ) → 16 ≤ length xs →
+    classify 16 (take 16 xs) ≡ digits (take 16 xs)
+first_block xs h = grind (each (take 16 xs), length-take_of_le 16 xs h)

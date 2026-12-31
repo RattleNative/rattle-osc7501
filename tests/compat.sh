@@ -7,3 +7,9 @@ mkdir -p "$out"
 for file in osc7501/src/*.rt; do
     sed -E '/^    ghost indexed: \{.*\},$/s/.*//; /^#!\[dialect\(Rust\)\]$|^#!\[total\]$|^ *#\[(total|partial|derive\(Drop\))\]$|^ +(ensures|requires)( [a-z_]+)? \{.*\}$/s/.*//' "$file" > "$out/$(basename "$file" .rt).rs"
 done
+# Stable Rust and Wasm use the scalar alphabet with the same block layout.
+cat >"$out/lanes.rs" <<'RS'
+pub(crate) fn digits(input: &[u8]) -> [u8; 16] {
+    std::array::from_fn(|i| crate::base64::digit(input[i]))
+}
+RS
