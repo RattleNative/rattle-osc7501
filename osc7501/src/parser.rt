@@ -23,7 +23,7 @@ pub(crate) fn intact(input: &[u8]) -> bool
     ensures { result ≡ specs.intact input.now }
 {
     for &b in input {
-        if b == 7 || b == 24 || b == 26 || b == 27 { return false; }
+        if b < 28 && (b == 7 || b == 24 || b == 26 || b == 27) { return false; }
     }
     true
 }
