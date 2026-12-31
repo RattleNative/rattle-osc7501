@@ -20,7 +20,7 @@ Run `./check.sh` with the compiler and Bazel described in the [native workflow](
 | [Clear and query](../osc7501/proofs/Roundtrip.antt) | `clear_roundtrip` preserves an absent or valid UTF-8 path. `query_roundtrip` preserves a query. | Both terminators with `ToTerminal`. In the opposite direction a bare query decodes as the default capability reply. |
 | Capability replies | `reply_roundtrip` preserves empty lists, order and duplicates in both lists. `reply_overflow` gives `Error::Limit` above 4,096 bytes. | `ToProgram` with BEL or ST. The budget includes framing. |
 | Canonical report length | With up to 72 bytes of fixed syntax and bounded fields, the modeled padded output fits in 3,220 bytes | `body_bound` proves a 3,211-byte body limit for canonical reports. The longest frame adds seven header bytes and two ST bytes. The public driver exercises both terminators at maximum field lengths. |
-| [Record changes](../osc7501/src/records.rt) | Lookup by ID, exact replacement or oldest eviction on success, capacity bound, and unchanged rows on a returned error | Postconditions on the record operations using the [store model](../osc7501/specs/Store.antt) and [loop invariants](../osc7501/proofs/Invariants.antt) |
+| [Record changes](../osc7501/src/store.rt) | Lookup by ID, exact replacement or oldest eviction on success, capacity bound, and unchanged rows on a returned error | Postconditions on the record operations using the [store model](../osc7501/specs/Store.antt) and [loop invariants](../osc7501/proofs/Invariants.antt) |
 | Clearing and lifetime | Exact surviving rows in order and nonincreasing length, including optional idle removal | Record filters called by the store |
 | App resolution | The longest matching ancestor path with an app wins, including the record itself and the root | Resolution over the current ordered rows |
 | [Streams](../osc7501/specs/Stream.antt) | Splitting input preserves the final state, buffered body and normalized raw event trace through EOF. The counter saturates at 4,089. | `frame_chunks`, `event_chunks`, `coalesce` and `finish_chunks` use the [scanner transition and buffer specifications](../osc7501/src/framing.rt). |
@@ -47,7 +47,7 @@ The [crate root](../osc7501/src/lib.rt) sets `#![total]`. This makes termination
 
 Totality does not guarantee successful allocation, sufficient stack or functional correctness. The store contracts describe returned results. Rattle is a [research preview](https://github.com/anthropics/rattle#security-considerations). The JavaScript adapter and host application fall outside the native proof.
 
-After a successful build, run `python3 tests/proofs.py`. The suite makes 60 separate changes in temporary packages and requires a specific rejection for each. These include a panic and an infinite loop in the report constructor, changed report defaults, corrupted feature query and DA1 bytes, incorrect field keys, a corrupted round-trip conclusion, wrong decoder errors, broken framing, incorrect Base64 output, a missed cancellation, a reversed idle policy, a dropped chunk, inverted key and path checks, a policy change that overwrites capacity, missed eviction, an incorrect uniqueness predicate and a skipped replay step. An unrelated compiler or build error fails the test.
+After a successful build, run `python3 tests/proofs.py`. The suite makes 62 separate changes in temporary packages and requires a specific rejection for each. These include a panic and an infinite loop in the report constructor, changed report defaults, corrupted feature query and DA1 bytes, incorrect field keys, a corrupted round-trip conclusion, wrong decoder errors, broken framing, incorrect Base64 output, a missed cancellation, a reversed idle policy, a dropped chunk, inverted key and path checks, a policy change that overwrites capacity, missed eviction, an incorrect uniqueness predicate and a skipped replay step. An unrelated compiler or build error fails the test.
 
 ## How far the native proof reaches
 
@@ -201,8 +201,13 @@ because its bytes differ from the input.
 
 The native eviction benchmark includes cloning the incoming report. The
 Store compares lengths and final bytes before a full ID comparison. It
-still scans up to 256 entries and shifts the remaining reports on eviction
-to keep `records()` available as a contiguous slice in update order. The
+scans up to 256 live entries. Eviction drops the oldest payload immediately
+and advances the start of a contiguous slice. When the skipped prefix reaches
+capacity the next eviction compacts it. Refreshes, subtree clears and prompt
+or process-exit filtering also compact before editing. The `active` projection
+connects that slice to the existing order and lifetime proofs. A successful
+report update leaves at most twice the configured capacity in initialized
+slots. An error preserves the entire physical store. The
 unit test compares the complete slice with a reference list after each
 update at capacities 64, 127 and 256.
 
