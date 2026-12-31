@@ -31,7 +31,7 @@ Run `./check.sh` with the compiler and Bazel described in the [native workflow](
 - **Reports.** The [round-trip proof](../osc7501/proofs/Roundtrip.antt) starts with `Printable`. This requires the existing `admissible` path, app, state, progress and byte limits, UTF-8 for strings and single-line title and message values. `walk_pieces` relates the byte loop to colon splitting. `collect_report` recovers all seven slots, including padded Base64. `report` reconstructs the typed value. `encode_decode` combines the [writer](../osc7501/src/encode.rt) and [decoder](../osc7501/src/decode.rt) specifications and proves that both succeed. The inverse claim that arbitrary accepted input re-encodes byte for byte would be false because decoding accepts noncanonical forms.
 - **Permissive input.** The [decoder specification](../osc7501/specs/Lib.antt) checks the body budget before framing controls and direction. Each field splits at its first equals sign. Length and ID checks precede value filtering. Unknown keys leave the report unchanged after field checks. The last syntactically accepted occurrence wins. The decoder checks title and message before acting on a clear or rejecting an unknown state. Capability lists retain known tokens in order, including duplicates. These contracts capture implementation policy. The pinned conformance vectors independently check examples against the protocol.
 - **Scanner.** `framing::step` handles prefix overlap, cancellation, opaque strings and terminators. `buffer` specifies changes to retained and passthrough bytes. `finish` releases partial prefixes at EOF. Raw events describe individual passthrough bytes or complete bodies with wire lengths and terminators. The [public scanner](../osc7501/src/scan.rt) assembles runs and calls `decode_body`. The `feed` contract preserves the direction and gives the final state and normalized output. `decoded_trace` and `through_eof` in [Events.antt](../osc7501/proofs/Events.antt) relate those outputs to the raw model. Only the grouping of adjacent passthrough bytes can vary.
-- **Store lookup and capacity.** The public `get` contract distinguishes the root (`None`) from an empty ID and requires an exact match. `effective_app` rejects invalid paths and resolves the closest app on the path or its ancestors. The [capacity theorem](../osc7501/proofs/StoreBounds.antt) starts from any requested capacity. Across every finite sequence of message attempts, lifetime events and changes to `drop_idle`, the capacity remains at its initial value clamped to 64–256 and the record count stays within it.
+- **Store lookup and capacity.** The private window invariant ties one suffix tag to each live row. A missing tag rules out a match. A matching tag still requires exact lookup. The public `get` contract distinguishes the root (`None`) from an empty ID and requires an exact match. `effective_app` rejects invalid paths and resolves the closest app on the path or its ancestors. The [capacity theorem](../osc7501/proofs/StoreBounds.antt) starts from any requested capacity. Across every finite sequence of message attempts, lifetime events and changes to `drop_idle`, the capacity remains at its initial value clamped to 64–256 and the record count stays within it.
 - **Uniqueness and eviction.** In [StoreOrder.antt](../osc7501/proofs/StoreOrder.antt), `store_unique` starts with an empty store and proves that no address occurs twice after any finite history. `store_order` equates indexed updates with replay by key. A successful report removes its previous record, if any, and appends the replacement. A new address at capacity drops only the oldest record. Other records keep their relative order. Replay shares validation, clear and lifetime rules with the model. [Runtime tests](../tests/conformance.py) also check refresh, eviction, process exit and clear at capacities 64, 97 and 256.
 - **Store and pipeline.** [Store](../osc7501/src/store.rt) contracts cover initial capacity, record order, exact errors, atomic updates and lifetime events. The [pipeline theorem](../osc7501/proofs/Events.antt) covers any finite partition of the same input, including empty chunks. The modeled consumer applies each decoded success in order, ignores passthrough and continues on errors. It introduces no external lifetime events between chunks. Host scheduling, other error policies and terminal I/O remain outside the theorem.
 
@@ -89,7 +89,7 @@ These checks use v0.12.0 (commit `96e339d530b2c97121173906d82438321ec2924b`) as 
 
 | Command | What fails the check |
 |---|---|
-| `tests/api/check.sh` | Changes to the [native declaration snapshot](../tests/api/v0.12.0.txt). The coverage job uses Cargo with the test tool’s lockfile. The candidate listing is written to `build/api.txt`. |
+| `tests/api/check.sh` | Differences from the [native declaration snapshot](../tests/api/v0.12.0.txt) plus the [borrowed API additions](../tests/api/borrowed.txt). The coverage job uses Cargo with the test tool’s lockfile. The candidate listing is written to `build/api.txt`. |
 | `wasm/check.sh` | Changed [JavaScript exports, methods, results or errors](../tests/api/javascript.mjs) and incorrect golden frames on the compiled full Wasm module. |
 | `./check.sh --wasm` | Native failures or a changed set of methods on the optional direct field helper. This requires the sibling Rattle Wasm SDK. |
 | `tests/differential.sh` | After the native and full Wasm builds, compare all three implementations and check their output against the [fixed frames](../tests/api/wire.mjs). |
@@ -261,17 +261,48 @@ Decoded printable ASCII uses minimum and maximum byte checks. Other text
 still takes the exact control-character path. The Base64 quartet decoder
 itself is unchanged.
 
-### Experimental borrowed messages
+### Borrowed messages
 
-Run `bench/borrowed/check.sh` for the [Rust prototype](../bench/borrowed/mod.rs).
-It adds `decode_ref` to a temporary compatibility build under `build/borrowed`.
-An ID or app borrows the input frame. Title and message own decoded text.
-Call `into_owned()` to keep the result after releasing the frame.
+The native [decoder](../osc7501/src/decode.rt) exposes `decode_ref`.
+Its contract maps a successful view to the same message and terminator as
+the owned specification and preserves exact errors. IDs and app names borrow
+the frame. Title and message own their decoded text. Call `into_owned()`
+to retain a message beyond the frame lifetime.
+
+Run `bench/borrowed/check.sh` for allocation checks in the Rust compatibility
+build. These measurements apply to that build. The native proof covers
+values and errors.
 
 The differential workflow compares converted messages and exact errors
 with the owned decoder for 145 fixture bodies, both terminators and both
 directions. The probe verifies that ID and app point inside the frame,
 with zero allocations for the tested ID/app report and at most one for the
 73-byte report. It also watches the oldest message allocation across
-Store compactions to check immediate release. The borrowed API is experimental,
-outside the published interface and the native Rattle proof scope.
+Store compactions to check immediate release.
+
+### Store index and report scanning at 598c091
+
+The unchanged native benchmark ran on Linux (Ryzen AI Max+ 395, local
+Rattle `e63b872a8`). These are medians in ns/op from 51 alternating pairs
+on logical CPU 9, with 100,000 operations per default workload and 10,000
+per `--decode` workload. All paired checksums matched.
+
+| Workload | d81ef4a | 598c091 |
+|---|---:|---:|
+| Encode | 53 | 53 |
+| Decode, 73-byte report | 80 | 79 |
+| Decode, short report | 25 | 25 |
+| Decode, repeated fields | 37 | 37 |
+| Decode, 1,920 bytes of text | 1,879 | 1,354 |
+| Scan | 237 | 226 |
+| Evict | 182 | 41 |
+
+Eviction cycles through 257 distinct IDs in a 256-row store. Tag scans
+and front removal remain linear. IDs with the same last three bytes can
+require a full lookup. Long reports benefit from skipping 128-byte blocks
+without a colon. The Base64 quartet implementation remains unchanged.
+
+The separate `bench/borrowed/run.sh 100000` executable measured 85 ns
+for `decode` and 71 ns for `decode_ref` on the same 73-byte frame
+(medians of 51 runs on CPU 9, owned first). Compare within each executable.
+Whole-program optimization can change timings across binaries.

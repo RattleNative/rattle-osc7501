@@ -77,6 +77,7 @@ The Native Rattle workflow also [tests the source archive](docs/RELEASING.md#tes
 | Feature detection | `feature_probe(end)` | A query followed immediately by primary device attributes (DA1) |
 | Typed message | `encode(&message, end)` | One complete byte sequence, terminated by ST or BEL |
 | One framed sequence | `decode(frame, direction)` | A message and its terminator |
+| One framed sequence with the input kept alive (current checkout) | `decode_ref(frame, direction)` | A `MessageRef` and terminator. ID and app borrow the frame. Call `into_owned()` before releasing it. |
 | Body from a VT parser | `decode_body(body, end, direction)` | A message, with the full frame size checked |
 | Raw chunks | `Scanner::new(direction)`, `feed(chunk)`, `finish()` | Passthrough bytes, parsed sequences, or rejected sequences |
 | Validated messages | `Store::apply(message)`, `get(id)`, `effective_app(id)` | Current records and inherited app names |
@@ -111,6 +112,7 @@ The [native workflow](.github/workflows/native.yml) checks Rattle contracts and 
 python3 tests/native_evidence.py
 python3 tests/proofs.py
 bench/run.sh 100000
+bench/borrowed/run.sh 100000
 ```
 
 The test suite includes all 185 [termstate vectors](tests/fixtures/README.md), generated text and store cases, and 10,000 deterministic stream mutations in both directions. LLVM measures the shared library through a Rust compatibility build. Native Rattle verification runs separately.
