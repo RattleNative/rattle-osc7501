@@ -94,7 +94,9 @@ jobs:
       - name: Smoke test the optimized benchmark
         if: matrix.suite == 'verify'
         working-directory: protocol
-        run: bench/run.sh 1000
+        run: |
+          bench/run.sh 1000
+          bench/run.sh 1000 --decode
       - uses: actions/upload-artifact@v6
         if: matrix.suite == 'verify' || matrix.suite == 'rebuild'
         with:

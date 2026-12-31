@@ -21,6 +21,28 @@ fn measure(name: &str, rounds: usize, mut run: impl FnMut(usize) -> usize) {
     );
 }
 
+fn decode_cases(rounds: usize) {
+    println!("workload\toperations\tns/op\tchecksum");
+    let mut long = Report::new(State::Working);
+    long.msg = Some("Running tests. ".repeat(128));
+    let long_frame = encode(&Message::Report(long), Terminator::St).unwrap();
+    for (name, frame, progress, size) in [
+        ("short", &b"\x1b]7501;state=working\x07"[..], None, 0),
+        ("repeated", &b"\x1b]7501;state=working:progress=1:progress=99\x07"[..], Some(99), 0),
+        ("long", &long_frame[..], None, 1920),
+    ] {
+        measure(name, rounds, |_| {
+            let (Message::Report(r), _) = decode(frame, Direction::ToTerminal).unwrap() else {
+                panic!()
+            };
+            assert_eq!(r.progress, progress);
+            let len = r.msg.as_ref().map_or(0, |s| s.len());
+            assert_eq!(len, size);
+            1 + len + r.progress.unwrap_or(0) as usize
+        });
+    }
+}
+
 fn main() {
     let rounds: usize = std::env::args()
         .nth(1)
@@ -28,6 +50,10 @@ fn main() {
         .parse()
         .unwrap();
     assert!(rounds > 0);
+    if let Some(mode) = std::env::args().nth(2) {
+        assert_eq!(mode, "--decode");
+        return decode_cases(rounds);
+    }
     let mut r = Report::new(State::Working);
     r.id = Some("build/test".to_string());
     r.progress = Some(40);
