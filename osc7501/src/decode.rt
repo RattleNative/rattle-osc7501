@@ -71,7 +71,7 @@ fn report(body: &[u8]) -> Result<MessageRef<'_>, Error>
     // Even a clear must pass text validation before it can remove a record.
     let title = decoded(raw.title, MAX_TITLE, Error::Title)?;
     let msg = decoded(raw.msg, MAX_MSG, Error::Message)?;
-    finish(raw, id, title, msg)
+    finish(&raw, id, title, msg)
 }
 
 fn identifier(input: &[u8]) -> Result<Option<&str>, Error>
@@ -91,8 +91,8 @@ fn own(id: Option<&str>) -> Option<String>
     }
 }
 
-fn finish<'a>(raw: crate::parser::Raw<'a>, id: Option<&'a str>, title: Option<String>, msg: Option<String>) -> Result<MessageRef<'a>, Error>
-    ensures { specs.owned_result result ≡ specs.finish_report (specs.view raw) (elim id [ None ↦ None | Some s ↦ Some s.now ]) title msg }
+fn finish<'a>(raw: &crate::parser::Raw<'a>, id: Option<&'a str>, title: Option<String>, msg: Option<String>) -> Result<MessageRef<'a>, Error>
+    ensures { specs.owned_result result ≡ specs.finish_report (specs.view raw.now) (elim id [ None ↦ None | Some s ↦ Some s.now ]) title msg }
 {
     if raw.state == b"clear" {
         return Ok(MessageRef::Clear(id));

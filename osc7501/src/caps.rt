@@ -55,6 +55,7 @@ fn apply(caps: Capabilities, pair: &[u8]) -> Result<Capabilities, Error>
 }
 
 // The validated feature marker "?" has no '=' and is ignored by field().
+#[inline(never)]
 pub(crate) fn capabilities(body: &[u8]) -> Result<MessageRef<'_>, Error>
     ensures { specs.owned_result result ≡ specs.reply body.now }
 {

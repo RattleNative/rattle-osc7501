@@ -56,6 +56,7 @@ impl Kind {
     pub(crate) fn parse(s: &[u8]) -> Option<Self>
         ensures { result ≡ specs.tokens.parse_kind s.now }
     {
+        if s.is_empty() { return None; }
         if s == Self::Permission.name().as_bytes() { return Some(Self::Permission); }
         if s == Self::Question.name().as_bytes() { return Some(Self::Question); }
         if s == Self::Auth.name().as_bytes() { return Some(Self::Auth); }
