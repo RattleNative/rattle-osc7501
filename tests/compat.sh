@@ -12,4 +12,8 @@ cat >"$out/lanes.rs" <<'RS'
 pub(crate) fn digits(input: &[u8]) -> [u8; 16] {
     std::array::from_fn(|i| crate::base64::digit(input[i]))
 }
+
+pub(crate) fn valid(ds: &[u8; 16]) -> bool {
+    ds.iter().all(|&d| d < 64)
+}
 RS

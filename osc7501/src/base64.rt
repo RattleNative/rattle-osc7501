@@ -172,16 +172,17 @@ pub(crate) fn append(out: &mut Vec<u8>, input: &[u8])
 // Input witnesses which symbols produced these lanes. Only the classified
 // digits are needed to assemble the three output bytes.
 #[inline(always)]
-fn quartet(input: &[u8], ds: &[u8]) -> Option<(u8, u8, u8)>
+fn quartet(input: &[u8], ds: &[u8]) -> (u8, u8, u8)
     requires { 4 ≤ length input.now }
     requires lanes { ds.now ≡ specs.lanes.digits (take 4 input.now) }
-    ensures { specs.base64.recover input.now ≡ elim result [ None ↦ None | Some p ↦ specs.base64.prefix [ p.0, p.1, p.2 ] (specs.base64.recover (drop 4 input.now)) ] }
+    ensures { specs.base64.recover input.now ≡ cond (specs.lanes.valid ds.now) (specs.base64.prefix [ result.0, result.1, result.2 ] (specs.base64.recover (drop 4 input.now))) None }
 {
-    let Some((_, a)) = input.split_first() else { return None; };
-    let Some((_, b)) = a.split_first() else { return None; };
-    let Some((_, c)) = b.split_first() else { return None; };
-    let Some((_, _)) = c.split_first() else { return None; };
-    join(ds[0], ds[1], ds[2], ds[3])
+    let (_, a) = input.split_first().unwrap();
+    let (_, b) = a.split_first().unwrap();
+    let (_, c) = b.split_first().unwrap();
+    let _ = c.split_first().unwrap();
+    let (w, x, y, z) = (ds[0], ds[1], ds[2], ds[3]);
+    (w % 64 * 4 + x % 64 / 16, x % 16 * 16 + y % 64 / 4, y % 4 * 64 + z % 64)
 }
 
 #[inline(always)]
@@ -191,14 +192,15 @@ fn block(input: &[u8]) -> Option<[u8; 12]>
 {
     let ds = crate::lanes::digits(input);
     let (d0, digits) = ds.split_at(4);
-    let (a, b, c) = quartet(input, d0)?;
+    let (a, b, c) = quartet(input, d0);
     let rest = input.split_at(4).1;
     let (d1, digits) = digits.split_at(4);
-    let (d, e, f) = quartet(rest, d1)?;
+    let (d, e, f) = quartet(rest, d1);
     let rest = rest.split_at(4).1;
     let (d2, d3) = digits.split_at(4);
-    let (g, h, i) = quartet(rest, d2)?;
-    let (j, k, l) = quartet(rest.split_at(4).1, d3)?;
+    let (g, h, i) = quartet(rest, d2);
+    let (j, k, l) = quartet(rest.split_at(4).1, d3);
+    if !crate::lanes::valid(&ds) { return None; }
     Some([a, b, c, d, e, f, g, h, i, j, k, l])
 }
 

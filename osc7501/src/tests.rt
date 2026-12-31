@@ -885,13 +885,16 @@ fn progress_uses_the_final_state_even_after_a_long_decimal()
 fn every_base64_byte_in_every_lane()
 {
     let mut input = *b"UnVubmluZyB0ZXN0";
+    assert!(crate::lanes::valid(&crate::lanes::digits(&input)));
     for i in 0..16 {
         for b in 0..=255u8 {
             input[i] = b;
             let digits = crate::lanes::digits(&input);
+            assert_eq!(crate::lanes::valid(&digits), digits.iter().all(|&d| d < 64));
             for j in 0..16 {
                 assert_eq!(digits[j], crate::base64::digit(input[j]));
             }
+            input[i] = b'A';
         }
     }
 }

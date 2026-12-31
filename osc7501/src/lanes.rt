@@ -22,3 +22,10 @@ pub(crate) fn digits(input: &[u8]) -> [u8; 16]
     d = upper.simd_lt(u8x16::splat(26)).select(upper, d);
     d.to_array()
 }
+
+#[inline(always)]
+pub(crate) fn valid(ds: &[u8; 16]) -> bool
+    ensures { result ≡ specs.lanes.valid ds.now }
+{
+    u8x16::from_array(*ds).simd_lt(u8x16::splat(64)).all()
+}

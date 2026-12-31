@@ -1,8 +1,9 @@
 -- SIMD classification uses unsigned wrapping subtraction on each byte.
+from Prim.Native.Nat use zero, suc
 from std.Path use ap
-from RattleGenerated.Prelude use ◌≤◌, ℕ, List, ◌∷◌, [], ◌≡◌, ◌%◌, ◌<◌, eqb, ltb, cond, length, refl
-from Rattle.core.specs.Numbers.Simd use select_lanes, u8, map
-from native.List use replicate, length-take_of_le, take
+from RattleGenerated.Prelude use Bool, true, ◌&&◌, ◌≤◌, ℕ, List, ◌∷◌, [], ◌≡◌, ◌%◌, ◌<◌, eqb, ltb, cond, length, refl
+from Rattle.core.specs.Numbers.Simd use all, select_lanes, u8, map
+from native.List use drop, replicate, length-take_of_le, take
 from std.List use zip_with
 from Rattle.osc7501.specs.Base64 use digit
 
@@ -42,3 +43,21 @@ digits xs = map lane xs
 pub first_block : (xs : List ℕ) → 16 ≤ length xs →
     classify 16 (take 16 xs) ≡ digits (take 16 xs)
 first_block xs h = grind (each (take 16 xs), length-take_of_le 16 xs h)
+
+abbrev pub valid : List ℕ → Bool
+valid [] = true
+valid (x ∷ xs) = ltb x 64 && valid xs
+
+all_digits : (xs : List ℕ) → all (zip_with ltb xs (replicate (length xs) 64)) ≡ valid xs
+unfolding replicate zip_with
+all_digits [] = refl
+all_digits (x ∷ xs) = ap (λ v. ltb x 64 && v) (all_digits xs)
+
+pub check : (xs : List ℕ) → length xs ≡ 16 →
+    all (zip_with ltb xs (replicate 16 64)) ≡ valid xs
+check xs h = grind (all_digits xs)
+
+pub partition : (n : ℕ) (xs : List ℕ) → valid xs ≡ (valid (take n xs) && valid (drop n xs))
+partition zero xs = refl
+partition (suc n) [] = refl
+partition (suc n) (x ∷ xs) = grind (partition n xs)
