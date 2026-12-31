@@ -65,6 +65,17 @@ fn main() {
     check_borrowed();
     assert_eq!(measure(b"id=build/test:state=bad", 0), Err(Error::State));
     assert_eq!(measure(b"id=build/test:title=A", 0), Err(Error::Title));
+    for (body, expected) in [
+        (b"state=done:msg=YQ==", "a"),
+        (b"state=done:msg=YWI=", "ab"),
+        (b"state=done:msg=YWJj", "abc"),
+    ] {
+        let Message::Report(report) = measure(body, 1).unwrap() else { panic!() };
+        assert_eq!(report.msg.as_deref(), Some(expected));
+    }
+    for body in [b"state=done:msg=AB==", b"state=done:msg=AAB=", b"state=done:msg=A_AA"] {
+        assert_eq!(measure(body, 0), Err(Error::Message));
+    }
     assert_eq!(
         measure(b"id=build/test:state=clear:msg=A", 0),
         Err(Error::Message)

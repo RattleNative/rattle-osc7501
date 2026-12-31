@@ -43,6 +43,9 @@ fn main() {
     time!("collect", parser::collect(black_box(body)).unwrap());
     time!("id", valid_id(black_box(raw.id)));
     time!("value", parser::value(black_box(raw.msg)));
+    time!("one_byte", base64::decode(black_box(b"YQ=="), 2048).unwrap());
+    time!("one_triple", base64::decode(black_box(b"YWJj"), 2048).unwrap());
+    time!("invalid_tail", base64::decode(black_box(b"AB=="), 2048).is_none());
     time!("base64", base64::decode(black_box(raw.msg), 2048).unwrap());
     time!("text", text::decode(black_box(raw.msg), 2048).unwrap());
     time!(

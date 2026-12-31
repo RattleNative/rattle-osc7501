@@ -214,11 +214,34 @@ fn extend(out: &mut Vec<u8>, bytes: &[u8])
     out.extend_from_slice(bytes);
 }
 
+// Validate a single group before allocating just its payload.
+#[inline(always)]
+fn small(input: &[u8]) -> Option<Vec<u8>>
+    requires { length input.now ≤ 4 }
+    ensures { result ≡ specs.base64.recover input.now }
+{
+    let Some((&w, ws)) = input.split_first() else { return Some(Vec::new()); };
+    let (&x, xs) = ws.split_first()?;
+    let Some((&y, ys)) = xs.split_first() else {
+        let (a, b, c) = decode_block(w, x, b'A', b'A')?;
+        if !canonical_tail(2, b, c) { return None; }
+        return Some([a].to_vec());
+    };
+    let Some((&z, _)) = ys.split_first() else {
+        let (a, b, c) = decode_block(w, x, y, b'A')?;
+        if !canonical_tail(3, b, c) { return None; }
+        return Some([a, b].to_vec());
+    };
+    let (a, b, c) = decode_block(w, x, y, z)?;
+    Some([a, b, c].to_vec())
+}
+
 /// Decode unpadded symbols, including the unused bits of a short final group.
 #[total]
 pub(crate) fn recover(input: &[u8], size: usize) -> Option<Vec<u8>>
     ensures { result ≡ specs.base64.recover input.now }
 {
+    if input.len() <= 4 { return small(input); }
     let mut out = Vec::with_capacity(size);
     let mut rest = input;
     while rest.len() >= 16 {
