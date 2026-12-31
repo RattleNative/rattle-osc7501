@@ -1,4 +1,5 @@
 """Check that Rattle rejects deliberately broken specifications and code."""
+import argparse
 import os
 from pathlib import Path
 import shutil
@@ -30,7 +31,13 @@ def reject(path, old, new, diagnostic):
         print(f"Rejected the mutation in {path} ({old!r} → {new!r})")
 
 
-if __name__ == "__main__":
+def mutations():
+    cases = []
+
+    def reject(path, old, new, diagnostic):
+        cases.append((path, old, new, diagnostic))
+
+
     reject("src/model.rt", "            state,", "            state: State::Idle,",
            "`model-impl-Report-new` has goals")
     reject("src/model.rt", "progress: None,", "progress: Some(0),",
@@ -154,3 +161,22 @@ if __name__ == "__main__":
            "`base64-block` has goals")
     reject("specs/Packing.antt", "u32.shl x 24) 6", "u32.shl x 24) 7",
            "the goal does not follow")
+
+    return cases
+
+
+def subset(cases, index, total):
+    if not 1 <= index <= total <= len(cases):
+        raise ValueError("Expected 1 <= shard <= shards <= mutation count")
+    return cases[index - 1::total]
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--shard", type=int, default=1)
+    parser.add_argument("--shards", type=int, default=1)
+    args = parser.parse_args()
+    cases = subset(mutations(), args.shard, args.shards)
+    for case in cases:
+        reject(*case)
+    print(f"Rejected {len(cases)} mutations in shard {args.shard}/{args.shards}")

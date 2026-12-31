@@ -21,6 +21,12 @@ jobs:
       matrix:
         suite: [verify, consumer]
         include:
+          - suite: proofs-1
+            shard: 1
+          - suite: proofs-2
+            shard: 2
+          - suite: proofs-3
+            shard: 3
           - suite: rebuild
             runner: ubuntu-22.04
           - suite: bazel-9.3.0
@@ -88,9 +94,11 @@ jobs:
           python3 tests/native_evidence.py --export build/native-evidence.zip >> "$GITHUB_STEP_SUMMARY"
           python3 tests/native_evidence.py --verify build/native-evidence.zip
       - name: Check that incorrect proofs and implementations are rejected
-        if: matrix.suite == 'verify'
+        if: matrix.shard
         working-directory: protocol
-        run: python3 tests/proofs.py
+        run: |
+          python3 tests/test_proofs.py
+          python3 tests/proofs.py --shard "${{ matrix.shard }}" --shards 3
       - name: Smoke test the optimized benchmark
         if: matrix.suite == 'verify'
         working-directory: protocol
