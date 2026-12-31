@@ -1,4 +1,3 @@
-
 // Individual costs overlap. Do not sum the rows to estimate end-to-end time.
 fn main() {
     use std::hint::black_box;
@@ -15,7 +14,15 @@ fn main() {
     let payload = b"Running tests";
     assert_eq!(text::decode(raw.msg, 2048).unwrap().as_bytes(), payload);
     let long = b"UnVubmluZyB0ZXN0cy4g".repeat(128);
-    assert_eq!(base64::decode(&long, 2048).unwrap(), b"Running tests. ".repeat(128));
+    assert_eq!(
+        base64::decode(&long, 2048).unwrap(),
+        b"Running tests. ".repeat(128)
+    );
+    let mut ignored = b"state=done:progress=".to_vec();
+    ignored.resize(4000, b'0');
+    ignored.extend_from_slice(b"42");
+    let decode_done = || decode_body(black_box(&ignored), end, Direction::ToTerminal).unwrap();
+    assert_eq!(decode_done(), Message::Report(Report::new(State::Done)));
     println!("stage\toperations\tns/op");
     macro_rules! time {
         ($name:literal, $expr:expr) => {{
@@ -23,7 +30,12 @@ fn main() {
             for _ in 0..rounds {
                 black_box($expr);
             }
-            println!("{}\t{}\t{:.2}", $name, rounds, start.elapsed().as_nanos() as f64 / rounds as f64);
+            println!(
+                "{}\t{}\t{:.2}",
+                $name,
+                rounds,
+                start.elapsed().as_nanos() as f64 / rounds as f64
+            );
         }};
     }
     time!("unframe", wire::unframe(black_box(frame)).unwrap());
@@ -33,7 +45,17 @@ fn main() {
     time!("value", parser::value(black_box(raw.msg)));
     time!("base64", base64::decode(black_box(raw.msg), 2048).unwrap());
     time!("text", text::decode(black_box(raw.msg), 2048).unwrap());
-    time!("borrowed", decode_ref(black_box(frame), Direction::ToTerminal).unwrap());
-    time!("owned", decode(black_box(frame), Direction::ToTerminal).unwrap());
-    time!("base64_long", base64::decode(black_box(&long), 2048).unwrap());
+    time!(
+        "borrowed",
+        decode_ref(black_box(frame), Direction::ToTerminal).unwrap()
+    );
+    time!(
+        "owned",
+        decode(black_box(frame), Direction::ToTerminal).unwrap()
+    );
+    time!("ignored_progress", decode_done());
+    time!(
+        "base64_long",
+        base64::decode(black_box(&long), 2048).unwrap()
+    );
 }
