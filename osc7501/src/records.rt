@@ -1,5 +1,5 @@
 //! Keep records in update order and match paths by full segment boundaries.
-use crate::{Report, Error};
+use crate::Report;
 
 fn address(id: &Option<String>) -> &[u8]
     ensures { result.now ≡ specs.store.address id.now }
