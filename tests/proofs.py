@@ -155,8 +155,8 @@ def mutations():
     reject("src/lanes.rt", "splat(52)", "splat(51)", "`lanes-digits` has goals")
     reject("src/lanes.rt", "simd_lt(u8x16::splat(64))", "simd_lt(u8x16::splat(63))",
            "`lanes-valid` has goals")
-    reject("src/base64.rt", "packet[2], packet[1]", "packet[1], packet[2]",
-           "`base64-quartet` has goals")
+    reject("src/lanes.rt", "2, 1, 0, 6, 5, 4", "1, 2, 0, 6, 5, 4",
+           "`lanes-compact` has goals")
     reject("src/base64.rt", "if !crate::lanes::valid", "if crate::lanes::valid",
            "`base64-block` has goals")
     reject("specs/Packing.antt", "u32.shl x 24) 6", "u32.shl x 24) 7",

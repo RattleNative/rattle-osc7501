@@ -30,4 +30,8 @@ pub(crate) fn pack(ds: &[u8; 16]) -> [u8; 16] {
 pub(crate) fn find(input: &[u8], sep: u8) -> usize {
     input[..16].iter().position(|&b| b == sep).unwrap_or(16)
 }
+
+pub(crate) fn compact(words: &[u8; 16]) -> [u8; 12] {
+    std::array::from_fn(|i| words[4 * (i / 3) + 2 - i % 3])
+}
 RS

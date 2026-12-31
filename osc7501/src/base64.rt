@@ -169,20 +169,19 @@ pub(crate) fn append(out: &mut Vec<u8>, input: &[u8])
     }
 }
 
-// The splits expose four input byte bounds to the prover. At runtime only
-// the low three bytes of the packed word are needed, in reverse order.
+// Expose the four byte bounds so the prover can connect each packed
+// word to the scalar specification. The optimizer removes these splits.
 #[inline(always)]
-fn quartet(input: &[u8], _ds: &[u8], packet: &[u8]) -> (u8, u8, u8)
+fn check_quartet(input: &[u8], _ds: &[u8], _packet: &[u8])
     requires { 4 ≤ length input.now }
-    requires packed { packet.now ≡ specs.packing.bytes _ds.now }
+    requires packed { _packet.now ≡ specs.packing.bytes _ds.now }
     requires lanes { _ds.now ≡ specs.lanes.digits (take 4 input.now) }
-    ensures { specs.base64.recover input.now ≡ cond (specs.lanes.valid _ds.now) (specs.base64.prefix [ result.0, result.1, result.2 ] (specs.base64.recover (drop 4 input.now))) None }
+    ensures { specs.base64.recover input.now ≡ cond (specs.lanes.valid _ds.now) (specs.base64.prefix (specs.packing.triple _packet.now) (specs.base64.recover (drop 4 input.now))) None }
 {
     let (_, a) = input.split_first().unwrap();
     let (_, b) = a.split_first().unwrap();
     let (_, c) = b.split_first().unwrap();
     let _ = c.split_first().unwrap();
-    (packet[2], packet[1], packet[0])
 }
 
 #[inline(always)]
@@ -196,16 +195,16 @@ fn block(input: &[u8]) -> Option<[u8; 12]>
     let (p1, words) = words.split_at(4);
     let (p2, p3) = words.split_at(4);
     let (d0, digits) = ds.split_at(4);
-    let (a, b, c) = quartet(input, d0, p0);
+    check_quartet(input, d0, p0);
     let rest = input.split_at(4).1;
     let (d1, digits) = digits.split_at(4);
-    let (d, e, f) = quartet(rest, d1, p1);
+    check_quartet(rest, d1, p1);
     let rest = rest.split_at(4).1;
     let (d2, d3) = digits.split_at(4);
-    let (g, h, i) = quartet(rest, d2, p2);
-    let (j, k, l) = quartet(rest.split_at(4).1, d3, p3);
+    check_quartet(rest, d2, p2);
+    check_quartet(rest.split_at(4).1, d3, p3);
     if !crate::lanes::valid(&ds) { return None; }
-    Some([a, b, c, d, e, f, g, h, i, j, k, l])
+    Some(crate::lanes::compact(&packed))
 }
 
 #[inline(always)]

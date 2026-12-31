@@ -1,5 +1,5 @@
 -- A little-endian SIMD lane holds four consecutive classified bytes.
-from RattleGenerated.Prelude use ℕ, List, ◌∷◌, [], ◌≡◌, ◌%◌, ◌/◌, ◌*◌, ◌<◌, length, refl, take, drop
+from RattleGenerated.Prelude use ◌++◌, ℕ, List, ◌∷◌, [], ◌≡◌, ◌%◌, ◌/◌, ◌*◌, ◌<◌, length, refl, take, drop
 from Rattle.core.specs.Numbers.Simd use u32, HasBytes
 from Rattle.core.specs.Numbers.Bits use little_endian
 from Rattle.osc7501.specs.Base64 use packed
@@ -35,3 +35,11 @@ bytes xs = little_endian 4 (packed (get_or xs 0 0) (get_or xs 1 0) (get_or xs 2 
 
 pub layout : (x : ℕ) → x < 4294967296 → little_endian 4 (word x) ≡ bytes (little_endian 4 x)
 layout x h = grind
+
+-- Drop the unused high byte and reverse the payload of each little-endian word.
+abbrev pub triple : List ℕ → List ℕ
+triple xs = [ get_or xs 2 0, get_or xs 1 0, get_or xs 0 0 ]
+
+abbrev pub compact : List ℕ → List ℕ
+compact xs = triple (take 4 xs) ++ triple (take 4 (drop 4 xs)) ++
+    triple (take 4 (drop 8 xs)) ++ triple (drop 12 xs)

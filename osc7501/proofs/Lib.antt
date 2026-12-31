@@ -21,9 +21,9 @@ from Rattle.core.specs.Numbers.Simd use leading_unset, any
 from native.List use length-take_of_le, replicate
 from std.List use zip_with
 from Rattle.osc7501.crate.needs use lanes-find-returns-goal, lanes-find-returns-clause-step-goal
-from Rattle.osc7501.crate.needs use base64-block-quartet-a-requires-clause-packed-goal
-from Rattle.osc7501.crate.needs use base64-block-quartet-d-requires-clause-packed-goal
-from Rattle.osc7501.crate.needs use base64-block-quartet-j-requires-clause-packed-goal
+from Rattle.osc7501.crate.needs use base64-block-check_quartet-requires-clause-packed-goal
+from Rattle.osc7501.crate.needs use base64-block-check_quartet-2-requires-clause-packed-goal
+from Rattle.osc7501.crate.needs use base64-block-check_quartet-4-requires-clause-packed-goal
 from Rattle.osc7501.crate.needs use lanes-pack-returns-goal
 use Rattle.osc7501.specs.Packing as pack
 from native.List use get_or-map_same, get_or
@@ -135,16 +135,16 @@ lanes-pack-returns known i below =
     cc only (calc, same, ix, lane, known.to_array.ensures.value, known.from_array.ensures.value,
         known.from_le_bytes-x.ensures.value i below, known.to_le_bytes.ensures.value i below)
 
-pub base64-block-quartet-a-requires-clause-packed {𝓁} : base64-block-quartet-a-requires-clause-packed-goal {𝓁}
-base64-block-quartet-a-requires-clause-packed known =
+pub base64-block-check_quartet-requires-clause-packed {𝓁} : base64-block-check_quartet-requires-clause-packed-goal {𝓁}
+base64-block-check_quartet-requires-clause-packed known =
     grind (known.pack-packed.ensures.value 0 omega, drop-drop, length-drop, take_of_length-le)
 
-pub base64-block-quartet-d-requires-clause-packed {𝓁} : base64-block-quartet-d-requires-clause-packed-goal {𝓁}
-base64-block-quartet-d-requires-clause-packed known =
+pub base64-block-check_quartet-2-requires-clause-packed {𝓁} : base64-block-check_quartet-2-requires-clause-packed-goal {𝓁}
+base64-block-check_quartet-2-requires-clause-packed known =
     grind (known.pack-packed.ensures.value 1 omega, drop-drop, length-drop, take_of_length-le)
 
-pub base64-block-quartet-j-requires-clause-packed {𝓁} : base64-block-quartet-j-requires-clause-packed-goal {𝓁}
-base64-block-quartet-j-requires-clause-packed known =
+pub base64-block-check_quartet-4-requires-clause-packed {𝓁} : base64-block-check_quartet-4-requires-clause-packed-goal {𝓁}
+base64-block-check_quartet-4-requires-clause-packed known =
     grind (known.pack-packed.ensures.value 3 omega, drop-drop, length-drop, take_of_length-le)
 
 pub lanes-find-returns-clause-step {𝓁} : lanes-find-returns-clause-step-goal {𝓁}
