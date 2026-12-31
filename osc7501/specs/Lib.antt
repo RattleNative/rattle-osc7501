@@ -28,6 +28,8 @@ pub mod Store
 pub use Rattle.osc7501.specs.Store as store
 pub mod Base64
 pub mod Lanes
+pub mod Packing
+pub use Rattle.osc7501.specs.Packing as packing
 pub use Rattle.osc7501.specs.Lanes as lanes
 pub use Rattle.osc7501.specs.Base64 as base64
 

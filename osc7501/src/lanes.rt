@@ -1,3 +1,4 @@
+use std::simd::ToBytes;
 use std::simd::prelude::*;
 
 #[inline(always)]
@@ -28,4 +29,18 @@ pub(crate) fn valid(ds: &[u8; 16]) -> bool
     ensures { result ≡ specs.lanes.valid ds.now }
 {
     u8x16::from_array(*ds).simd_lt(u8x16::splat(64)).all()
+}
+
+// Move each byte to the high end of a word before shifting it into place.
+// All shifts and additions are lane-wise, independent of host byte order.
+#[inline(always)]
+pub(crate) fn pack(ds: &[u8; 16]) -> [u8; 16]
+    ensures { (i : ℕ) → i < 4 → take 4 (drop (4 * i) result) ≡ specs.packing.bytes (take 4 (drop (4 * i) ds.now)) }
+{
+    let x = u32x4::from_le_bytes(u8x16::from_array(*ds));
+    let w = (x << 24) >> 6;
+    let a = ((x >> 8) << 24) >> 12;
+    let b = ((x >> 16) << 24) >> 18;
+    let z = x >> 24;
+    ((w + a) + (b + z)).to_le_bytes().to_array()
 }

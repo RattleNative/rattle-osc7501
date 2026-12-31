@@ -935,3 +935,27 @@ fn base64_blocks_tails_and_rejection()
         assert_eq!(decode(&input, 64), None);
     }
 }
+
+#[test]
+#[partial]
+fn packed_lanes_match_scalar_quartets()
+{
+    use crate::base64::{decode, decode_block, symbol};
+    let mut input = *b"UnVubmluZyB0ZXN0";
+    for i in 0..15 {
+        if i % 4 == 3 { continue; }
+        for x in 0..64 {
+            for y in 0..64 {
+                input[i] = symbol(x);
+                input[i + 1] = symbol(y);
+                let actual = decode(&input, 12).unwrap();
+                assert_eq!(actual.len(), 12);
+                for j in 0..4 {
+                    let k = 4 * j;
+                    let (a, b, c) = decode_block(input[k], input[k + 1], input[k + 2], input[k + 3]).unwrap();
+                    assert_eq!(&actual[j * 3..j * 3 + 3], &[a, b, c]);
+                }
+            }
+        }
+    }
+}

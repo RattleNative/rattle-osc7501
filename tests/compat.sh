@@ -16,4 +16,13 @@ pub(crate) fn digits(input: &[u8]) -> [u8; 16] {
 pub(crate) fn valid(ds: &[u8; 16]) -> bool {
     ds.iter().all(|&d| d < 64)
 }
+
+pub(crate) fn pack(ds: &[u8; 16]) -> [u8; 16] {
+    let mut result = [0; 16];
+    for (src, dst) in ds.chunks_exact(4).zip(result.chunks_exact_mut(4)) {
+        let word = src.iter().fold(0u32, |n, &b| n * 64 + b as u32);
+        dst.copy_from_slice(&word.to_le_bytes());
+    }
+    result
+}
 RS

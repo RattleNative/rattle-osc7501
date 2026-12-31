@@ -1,0 +1,37 @@
+-- A little-endian SIMD lane holds four consecutive classified bytes.
+from RattleGenerated.Prelude use ℕ, List, ◌∷◌, [], ◌≡◌, ◌%◌, ◌/◌, ◌*◌, ◌<◌, length, refl, take, drop
+from Rattle.core.specs.Numbers.Simd use u32, HasBytes
+from Rattle.core.specs.Numbers.Bits use little_endian
+from Rattle.osc7501.specs.Base64 use packed
+from native.List use get_or, get_or-map_same, replicate
+from std.List use map, zip_with
+from std.Path use ap
+
+abbrev pub word : ℕ → ℕ
+word x =
+    let w = u32.shr (u32.shl x 24) 6 in
+    let a = u32.shr (u32.shl (u32.shr x 8) 24) 12 in
+    let b = u32.shr (u32.shl (u32.shr x 16) 24) 18 in
+    let z = u32.shr x 24 in
+    u32.add (u32.add w a) (u32.add b z)
+
+abbrev pub words : ℕ → List ℕ → List ℕ
+words n xs =
+    let right = λ (v : List ℕ) (k : ℕ). zip_with u32.shr v (replicate n k) in
+    let high = λ (v : List ℕ). zip_with u32.shl v (replicate n 24) in
+    let w = right (high xs) 6 in
+    let a = right (high (right xs 8)) 12 in
+    let b = right (high (right xs 16)) 18 in
+    let z = right xs 24 in
+    zip_with u32.add (zip_with u32.add w a) (zip_with u32.add b z)
+
+pub parallel : (xs : List ℕ) → words (length xs) xs ≡ map word xs
+unfolding replicate zip_with
+parallel [] = refl
+parallel (x ∷ xs) = ap (λ tail. word x ∷ tail) (parallel xs)
+
+abbrev pub bytes : List ℕ → List ℕ
+bytes xs = little_endian 4 (packed (get_or xs 0 0) (get_or xs 1 0) (get_or xs 2 0) (get_or xs 3 0))
+
+pub layout : (x : ℕ) → x < 4294967296 → little_endian 4 (word x) ≡ bytes (little_endian 4 x)
+layout x h = grind
