@@ -447,7 +447,13 @@ fn decoder_byte_classes()
         assert_eq!(crate::parser::key(&input), b.is_ascii_lowercase());
         assert_eq!(crate::parser::value(&input),
             b.is_ascii_alphanumeric() || b"_.,+/=-".contains(&b));
-        assert_eq!(crate::parser::intact(&input), !matches!(b, 7 | 24 | 26 | 27));
+        for len in 1..=9 {
+            for pos in 0..len {
+                let mut body = [b'a'; 9];
+                body[pos] = b;
+                assert_eq!(crate::parser::intact(&body[..len]), !matches!(b, 7 | 24 | 26 | 27));
+            }
+        }
     }
 }
 

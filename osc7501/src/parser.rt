@@ -19,11 +19,25 @@ pub(crate) fn value(input: &[u8]) -> bool
     true
 }
 
+fn intact_byte(b: u8) -> bool
+    ensures { result ≡ specs.intact [ b ] }
+{
+    !(b == 7 || b == 24 || b == 26 || b == 27)
+}
+
 pub(crate) fn intact(input: &[u8]) -> bool
     ensures { result ≡ specs.intact input.now }
 {
-    for &b in input {
-        if b < 28 && (b == 7 || b == 24 || b == 26 || b == 27) { return false; }
+    let mut rest = input;
+    while let Some((&a, xs)) = rest.split_first() {
+        let Some((&b, ys)) = xs.split_first() else { return intact_byte(a); };
+        let Some((&c, zs)) = ys.split_first() else { return intact_byte(a) && intact_byte(b); };
+        let Some((&d, tail)) = zs.split_first() else { return intact_byte(a) && intact_byte(b) && intact_byte(c); };
+        // Only groups containing a byte at or below ESC need exact checks.
+        if a < 28 || b < 28 || c < 28 || d < 28 {
+            if !intact_byte(a) || !intact_byte(b) || !intact_byte(c) || !intact_byte(d) { return false; }
+        }
+        rest = tail;
     }
     true
 }

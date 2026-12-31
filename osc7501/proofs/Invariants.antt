@@ -97,7 +97,8 @@ parser-value = record {
 
 abbrev pub parser-intact {𝓁} : parser-intact-given {𝓁, _}
 parser-intact = record {
-    loop-b = λ now. intact now.b-iterator ≡ intact now.input.now;
+    loop-rest = λ now. intact now.rest.now ≡ intact now.input.now;
+    loop-rest-measure = λ now. length now.rest;
 }
 
 abbrev pub parser-first {𝓁} : parser-first-given {𝓁, _}
