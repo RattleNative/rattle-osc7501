@@ -1,48 +1,6 @@
 //! Keep records in update order and match paths by full segment boundaries.
 use crate::{Report, Error};
 
-pub(crate) fn put(rows: &mut Vec<Report>, cap: usize, report: Report) -> Result<(), Error>
-    ensures error { elim result [ Ok _ ↦ None | Err e ↦ Some e ] ≡ specs.put_error rows.old cap report }
-    ensures atomic { elim result [ Err _ ↦ rows.new ≡ rows.old | Ok _ ↦ ⊤ ] }
-    ensures bound { elim result [ Err _ ↦ ⊤ | Ok _ ↦ (length rows.new ≤ cap) × (cap ≤ 256) ] }
-    ensures update { elim result [ Err _ ↦ ⊤ | Ok _ ↦ rows.new ≡ specs.updated rows.old cap (specs.store.find specs.subtree rows.old (specs.store.address report.id) 0) report ] }
-{
-    let slot = locate(rows, &report.id);
-    replace(rows, cap, slot, report)
-}
-
-fn replace(rows: &mut Vec<Report>, cap: usize, slot: Option<usize>, report: Report) -> Result<(), Error>
-    ensures error { elim result [ Ok _ ↦ None | Err e ↦ Some e ] ≡ specs.replace_error rows.old cap slot report }
-    ensures atomic { elim result [ Err _ ↦ rows.new ≡ rows.old | Ok _ ↦ ⊤ ] }
-    ensures bound { elim result [ Err _ ↦ ⊤ | Ok _ ↦ (length rows.new ≤ cap) × (cap ≤ 256) ] }
-    ensures update { elim result [ Err _ ↦ ⊤ | Ok _ ↦ rows.new ≡ specs.updated rows.old cap slot report ] }
-{
-    crate::encode::validate(&report)?;
-    if cap < 64 || cap > 256 || rows.len() > cap { return Err(Error::Limit); }
-    if let Some(i) = slot {
-        if i >= rows.len() { return Err(Error::Limit); }
-        rows.remove(i);
-    } else if rows.len() == cap {
-        rows.remove(0);
-    }
-    rows.push(report);
-    Ok(())
-}
-
-#[test]
-#[partial]
-fn invalid_store_parameters_are_atomic()
-{
-    let mut rows = Vec::new();
-    let r = Report::new(crate::State::Idle);
-    assert!(replace(&mut rows, 64, Some(0), r).is_err());
-    let r = Report::new(crate::State::Idle);
-    assert!(replace(&mut rows, 63, None, r).is_err());
-    let r = Report::new(crate::State::Idle);
-    assert!(replace(&mut rows, 257, None, r).is_err());
-    assert!(rows.is_empty());
-}
-
 fn address(id: &Option<String>) -> &[u8]
     ensures { result.now ≡ specs.store.address id.now }
 {
@@ -64,7 +22,7 @@ fn equal_path(x: &[u8], y: &[u8]) -> bool
     x == y
 }
 
-fn locate(rows: &[Report], id: &Option<String>) -> Option<usize>
+pub(crate) fn locate(rows: &[Report], id: &Option<String>) -> Option<usize>
     ensures { result ≡ specs.store.find specs.subtree rows.now (specs.store.address id.now) 0 }
 {
     let key = address(id);

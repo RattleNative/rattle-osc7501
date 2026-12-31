@@ -637,12 +637,19 @@ replace_error rows cap slot r =
 abbrev pub location : List Report → Report → Option ℕ
 location rows r = store.find subtree rows (store.address r.id) 0
 
+abbrev pub make_report : Report → Msg
+make_report = MakeReport
+
 abbrev pub put_error : List Report → ℕ → Report → Option model-Error
 put_error rows cap r = replace_error rows cap (location rows r) r
 
 abbrev pub initial : ℕ → Table
-initial cap = record { rows = []; drop_idle = false;
+initial cap = record { head = 0; rows = []; drop_idle = false;
     capacity = cond (ltb cap 64) 64 (cond (ltb 256 cap) 256 cap) }
+
+-- Only live reports participate in ordering, capacity and lookup.
+abbrev pub active : Table → Table
+active t = record t { head = 0; rows = drop t.head t.rows }
 
 abbrev pub lifetime : Table → Event → Table
 lifetime s Reset = record s { rows = [] }

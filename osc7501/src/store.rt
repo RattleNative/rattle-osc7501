@@ -13,6 +13,8 @@ pub enum Event {
 #[derive(Drop)]
 pub struct Store {
     rows: Vec<Report>,
+    // Entries before head are empty placeholders, never retained payloads.
+    head: usize,
     capacity: usize,
     pub drop_idle: bool,
 }
@@ -29,6 +31,7 @@ impl Store {
     {
         Self {
             rows: Vec::new(),
+            head: 0,
             capacity: capacity.clamp(64, 256),
             drop_idle: false,
         }
@@ -36,15 +39,16 @@ impl Store {
 
     /// Records in update order. Reading does not affect eviction.
     pub fn records(&self) -> &[Report]
-        ensures { result.now ≡ self.now.rows }
+        ensures { result.now ≡ (specs.active self.now).rows }
     {
-        &self.rows
+        if self.head >= self.rows.len() { return &[]; }
+        self.rows.split_at(self.head).1
     }
 
     pub fn get(&self, id: Option<&str>) -> Option<&Report>
-        ensures { (elim result [ None ↦ None | Some r ↦ Some r.now ]) ≡ specs.lookup self.now.rows (elim id [ None ↦ None | Some s ↦ Some s.now ]) }
+        ensures { (elim result [ None ↦ None | Some r ↦ Some r.now ]) ≡ specs.lookup (specs.active self.now).rows (elim id [ None ↦ None | Some s ↦ Some s.now ]) }
     {
-        for row in &self.rows {
+        for row in self.records() {
             if same_id(&row.id, id) { return Some(row); }
         }
         None
@@ -52,29 +56,76 @@ impl Store {
 
     /// Look up the closest current app, even if some parents are missing.
     pub fn effective_app(&self, id: Option<&str>) -> Option<&str>
-        ensures { (elim result [ None ↦ None | Some app ↦ Some app.now ]) ≡ specs.effective self.now.rows (elim id [ None ↦ None | Some s ↦ Some s.now ]) }
+        ensures { (elim result [ None ↦ None | Some app ↦ Some app.now ]) ≡ specs.effective (specs.active self.now).rows (elim id [ None ↦ None | Some s ↦ Some s.now ]) }
     {
         if let Some(path) = id {
             if !crate::valid_id(path.as_bytes()) {
                 return None;
             }
         }
-        crate::records::resolve(&self.rows, id.unwrap_or("").as_bytes())
+        crate::records::resolve(self.records(), id.unwrap_or("").as_bytes())
+    }
+
+    fn compact(&mut self)
+        ensures { self.new ≡ specs.active self.old }
+    {
+        if self.head == 0 { return; }
+        if self.head >= self.rows.len() {
+            self.rows.clear();
+        } else {
+            drop(self.rows.drain(..self.head));
+        }
+        self.head = 0;
+    }
+
+    fn put(&mut self, r: Report) -> Result<(), Error>
+        ensures error { elim result [ Ok _ ↦ None | Err e ↦ Some e ] ≡ specs.put_error (specs.active self.old).rows self.old.capacity r }
+        ensures atomic { elim result [ Err _ ↦ self.new ≡ self.old | Ok _ ↦ ⊤ ] }
+        ensures state { specs.active self.new ≡ specs.advance (specs.active self.old) (specs.make_report r) }
+        ensures bound { elim result [ Err _ ↦ ⊤ | Ok _ ↦ (length (specs.active self.new).rows ≤ self.new.capacity) × (self.new.head ≤ self.new.capacity) × (length self.new.rows ≤ self.new.capacity + self.new.capacity) ] }
+    {
+        crate::encode::validate(&r)?;
+        let rows = self.records();
+        if self.capacity < 64 || self.capacity > 256 || rows.len() > self.capacity {
+            return Err(Error::Limit);
+        }
+        let slot = crate::records::locate(rows, &r.id);
+        if let Some(i) = slot {
+            if i >= rows.len() { return Err(Error::Limit); }
+            self.compact();
+            self.rows.remove(i);
+        } else if rows.len() == self.capacity {
+            // Release the oldest strings immediately. Move the live window
+            // only after a capacity's worth of consecutive evictions.
+            if self.head < self.capacity && self.head < self.rows.len() {
+                self.rows[self.head] = Report::new(crate::State::Idle);
+                self.head += 1;
+            } else {
+                self.compact();
+                self.rows.remove(0);
+            }
+        } else {
+            self.compact();
+        }
+        self.rows.push(r);
+        Ok(())
     }
 
     /// Validate before mutating, including for manually constructed messages.
     pub fn apply(&mut self, msg: Message) -> Result<(), Error>
-        ensures error { elim result [ Ok _ ↦ None | Err e ↦ Some e ] ≡ specs.apply_error self.old msg }
-        ensures state { self.new ≡ specs.advance self.old msg }
-        ensures bound { length self.old.rows ≤ self.old.capacity → length self.new.rows ≤ self.new.capacity }
+        ensures error { elim result [ Ok _ ↦ None | Err e ↦ Some e ] ≡ specs.apply_error (specs.active self.old) msg }
+        ensures state { specs.active self.new ≡ specs.advance (specs.active self.old) msg }
+        ensures atomic { elim result [ Err _ ↦ self.new ≡ self.old | Ok _ ↦ ⊤ ] }
+        ensures bound { length (specs.active self.old).rows ≤ self.old.capacity → length (specs.active self.new).rows ≤ self.new.capacity }
     {
         match msg {
             Message::Report(r) => {
-                crate::records::put(&mut self.rows, self.capacity, r)?;
+                self.put(r)?;
             }
             Message::Clear(id) => {
                 validate_id(id.as_deref())?;
                 let parent = id.as_deref().unwrap_or("").as_bytes();
+                self.compact();
                 self.rows = crate::records::clear(std::mem::take(&mut self.rows), parent);
             }
             Message::Query | Message::Reply(_) => {}
@@ -83,13 +134,14 @@ impl Store {
     }
 
     pub fn event(&mut self, event: Event)
-        ensures state { self.new ≡ specs.lifetime self.old event }
-        ensures bound { length self.new.rows ≤ length self.old.rows }
+        ensures state { specs.active self.new ≡ specs.lifetime (specs.active self.old) event }
+        ensures bound { length (specs.active self.new).rows ≤ length (specs.active self.old).rows }
     {
         match event {
-            Event::Reset => self.rows.clear(),
+            Event::Reset => { self.rows.clear(); self.head = 0; }
             Event::SoftReset => {}
             Event::ProcessExit | Event::Prompt => {
+                self.compact();
                 self.rows = crate::records::ended(std::mem::take(&mut self.rows), self.drop_idle);
             }
         }
@@ -103,5 +155,18 @@ fn same_id(stored: &Option<String>, id: Option<&str>) -> bool
         (None, None) => true,
         (Some(a), Some(b)) => a.as_bytes() == b.as_bytes(),
         _ => false,
+    }
+}
+
+#[test]
+#[partial]
+fn invalid_store_parameters_are_atomic()
+{
+    for capacity in [63, 257] {
+        let mut store = Store::default();
+        store.capacity = capacity;
+        let report = Report::new(crate::State::Idle);
+        assert!(store.put(report).is_err());
+        assert!(store.rows.is_empty());
     }
 }

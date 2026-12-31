@@ -40,6 +40,7 @@ fn validation_order() {
 }
 
 pub fn check() {
+    store_window();
     validation_order();
     feature_detection();
     reply_boundaries();
@@ -318,5 +319,38 @@ fn reply_boundaries() {
                 assert_eq!(result, Err(Error::Limit));
             }
         }
+    }
+}
+
+// Exercise both sides of compaction and events while the live window is offset.
+fn store_window() {
+    for cap in [64, 127, 256] {
+        let mut store = Store::new(cap);
+        for i in 0..(3 * cap + 4) {
+            let mut r = Report::new(State::Done);
+            r.id = Some(format!("jobs/{i}"));
+            r.app = Some("runner".to_string());
+            store.apply(Message::Report(r)).unwrap();
+            if i >= cap {
+                let oldest = format!("jobs/{}", i + 1 - cap);
+                assert_eq!(store.records()[0].id.as_deref(), Some(oldest.as_str()));
+                assert_eq!(store.records().len(), cap);
+                assert!(store.get(None).is_none());
+            }
+        }
+        let last = format!("jobs/{}", 3 * cap + 3);
+        assert_eq!(store.effective_app(Some(&last)), Some("runner"));
+        let mut invalid = Report::new(State::Working);
+        invalid.id = Some(last.clone());
+        invalid.progress = Some(101);
+        reject(&mut store, invalid, Error::Progress);
+        store.event(Event::SoftReset);
+        store.event(Event::Prompt);
+        assert_eq!(store.records().len(), cap);
+        let mut parent = Report::new(State::Done);
+        parent.id = Some("jobs".to_string());
+        store.apply(Message::Report(parent)).unwrap();
+        store.apply(Message::Clear(Some("jobs".to_string()))).unwrap();
+        assert!(store.records().is_empty());
     }
 }
