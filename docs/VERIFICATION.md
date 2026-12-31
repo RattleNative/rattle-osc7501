@@ -306,3 +306,51 @@ The separate `bench/borrowed/run.sh 100000` executable measured 85 ns
 for `decode` and 71 ns for `decode_ref` on the same 73-byte frame
 (medians of 51 runs on CPU 9, owned first). Compare within each executable.
 Whole-program optimization can change timings across binaries.
+
+### Decoder profiling and CI measurements
+
+Run `bench/stages.sh 100000` to measure individual functions in an optimized
+Rust compatibility build. The harness uses opaque inputs and consumes each
+result. Costs overlap because collection calls the ID and value checks, and
+text decoding calls Base64. For a 4,002-byte body with a long decimal in
+the done state, skipping unused conversion reduced the median from 2,771
+to 324 ns/op (nine runs of 10,000 operations, CPU 13). This input exercises
+a specific state policy.
+
+On the same Linux host and Rattle checkout as above, 51 alternating pairs
+on CPU 13 compared `c5315d5` and `f05685f` with matching checksums and
+the previous operation counts. The 73-byte report measured 78 and 77 ns,
+and the long report 1,354 and 1,337 ns. In the separate borrowed benchmark,
+`decode_ref` measured 71 and 72 ns. Treat small differences as noise.
+The allocation probe also checks that converting a view moves the original
+title and message buffers without allocating again when ID and app are absent.
+
+Run these commands to reproduce the Native Rattle job summary locally.
+
+```sh
+bench/run.sh 1000
+bench/borrowed/run.sh 1000
+bench/simd/run.sh 1000
+python3 bench/test_track.py
+python3 bench/track.py
+```
+
+The [summary script](../bench/track.py) reports the range and median of
+seven runs per workload. Missing rows, wrong operation counts and checksum
+changes fail the check. Compare timing trends on similar machines. There
+is no wall-clock threshold on shared runners.
+
+### Experimental SIMD scope
+
+The [separate native executable](../bench/simd/src/main.rs) decodes 160
+full blocks of 16 symbols to 1,920 bytes. On CPU 13 its scalar reference
+and SIMD implementation measured 999 and 332 ns/op (seven runs, 10,000
+operations each). Both include output allocation. Neither includes framing,
+padding, partial groups, UTF-8 validation or field handling. The public
+decoder still uses the verified scalar codec.
+
+Before timing, the executable compares all 256 byte values at each of 16
+positions and all 4,096 pairs of valid symbols at each of 12 adjacent
+positions within quartets. The [packed_join theorem](../osc7501/specs/Base64.antt)
+proves the arithmetic for four valid sextets. The SIMD alphabet mapping,
+byte shuffles, masks and loads are covered by runtime comparisons only.
