@@ -205,3 +205,26 @@ still scans up to 256 entries and shifts the remaining reports on eviction
 to keep `records()` available as a contiguous slice in update order. The
 unit test compares the complete slice with a reference list after each
 update at capacities 64, 127 and 256.
+
+### Follow-up measurements for 1293ad1
+
+The following medians are from 51 alternating runs per binary on the same
+Linux host and compiler checkout as above, pinned to CPU 9. Both builds
+used the unchanged benchmark from `99fa809`. Each default workload ran
+100,000 times per run and each `--decode` case ran 10,000 times per run.
+The per-workload checksums matched in each pair.
+
+| Workload | 99fa809 ns/op | 1293ad1 ns/op |
+|---|---:|---:|
+| Encode | 53 | 53 |
+| Decode, 73-byte report | 109 | 93 |
+| Decode, short report | 28 | 27 |
+| Decode, repeated fields | 55 | 46 |
+| Decode, 1,920 bytes of text | 3,851 | 3,094 |
+| Scan | 261 | 250 |
+| Evict | 455 | 350 |
+
+The optimized x86-64 build used SIMD for the minimum-byte check. If a body
+contains any byte at or below ESC, including a permitted tab, the decoder
+also scans for the exact forbidden controls. The timed reports above take
+the fast path. The fallback is covered by unit and mutation tests.
