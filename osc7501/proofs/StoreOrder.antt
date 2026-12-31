@@ -1,4 +1,5 @@
-from Rattle.osc7501.types use store-Store as Table, store-Event as Event, Prompt, ProcessExit, Reset, SoftReset, model-Message as Msg, Report, Query, Reply, Clear, model-Error as Error
+from Rattle.osc7501.specs use Table
+from Rattle.osc7501.types use store-Event as Event, Prompt, ProcessExit, Reset, SoftReset, model-Message as Msg, Report, Query, Reply, Clear, model-Error as Error
 from Rattle.osc7501.crate.proofs.StoreBounds use Operation, run
 from std.Logic use inl, inr
 from Rattle.osc7501.types use model-Report as Row

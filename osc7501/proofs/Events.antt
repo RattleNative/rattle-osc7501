@@ -1,4 +1,5 @@
-from Rattle.osc7501.types use store-Store as Table, Sequence
+from Rattle.osc7501.specs use Table
+from Rattle.osc7501.types use Sequence
 from Rattle.osc7501.specs use normalize, advance
 from RattleGenerated.Prelude use Err, Ok
 from Rattle.osc7501.types use decode-Direction as Direction, model-Output as Output, Bytes,

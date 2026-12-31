@@ -51,14 +51,17 @@ if __name__ == "__main__":
            "`scan-impl-Scanner-feed` has goals")
     reject("src/scan.rt", "self.wire_len = len;", "self.wire_len = 0;",
            "`scan-impl-Scanner-step` has goals")
-    reject("src/store.rt", "self.head += 1;", "", "`store-impl-Store-put` has goals")
-    reject("src/store.rt", "self.rows.split_at(self.head).1", "self.rows.split_at(0).1",
+    reject("src/store.rt", "self.window.tags.push(tag);", "", "`store-impl-Store-put` has goals")
+    reject("src/records.rt", "if !contains(tags, needle)", "if contains(tags, needle)",
+           "`records-indexed` has goals")
+    reject("src/store.rt", "self.window.head += 1;", "", "`store-impl-Store-put` has goals")
+    reject("src/store.rt", "self.window.rows.split_at(self.window.head).1", "self.window.rows.split_at(0).1",
            "`store-impl-Store-records` has goals")
     reject("src/store.rt", "capacity.clamp(64, 256)", "capacity.clamp(65, 256)",
            "`store-impl-Store-new` has goals")
-    reject("src/store.rt", "Event::SoftReset => {}", "Event::SoftReset => self.rows.clear(),",
+    reject("src/store.rt", "Event::SoftReset => {}", "Event::SoftReset => self.window.rows.clear(),",
            "`store-impl-Store-event` has goals")
-    reject("src/store.rt", "self.rows), parent", 'self.rows), b""',
+    reject("src/store.rt", "self.window.rows), parent", 'self.window.rows), b""',
            "`store-impl-Store-apply` has goals")
     reject("src/records.rt", "if a != b", "if a == b", "`records-equal_path` has goals")
     reject("src/decode.rt", "b != b'?'", "b != b'!'", "`decode-markers` has goals")

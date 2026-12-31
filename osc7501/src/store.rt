@@ -11,10 +11,18 @@ pub enum Event {
 }
 
 #[derive(Drop)]
-pub struct Store {
+struct Window {
     rows: Vec<Report>,
     // Entries before head are empty placeholders, never retained payloads.
     head: usize,
+    // One suffix per live record, in the same order as records().
+    tags: Vec<u32>,
+    ghost indexed: { tags ≡ specs.store.tags (drop head rows) },
+}
+
+#[derive(Drop)]
+pub struct Store {
+    window: Window,
     capacity: usize,
     pub drop_idle: bool,
 }
@@ -27,11 +35,10 @@ impl Default for Store {
 
 impl Store {
     pub fn new(capacity: usize) -> Self
-        ensures { result ≡ specs.initial capacity }
+        ensures { specs.active result ≡ specs.initial capacity }
     {
         Self {
-            rows: Vec::new(),
-            head: 0,
+            window: Window { rows: Vec::new(), head: 0, tags: Vec::new() },
             capacity: capacity.clamp(64, 256),
             drop_idle: false,
         }
@@ -41,8 +48,8 @@ impl Store {
     pub fn records(&self) -> &[Report]
         ensures { result.now ≡ (specs.active self.now).rows }
     {
-        if self.head >= self.rows.len() { return &[]; }
-        self.rows.split_at(self.head).1
+        if self.window.head >= self.window.rows.len() { return &[]; }
+        self.window.rows.split_at(self.window.head).1
     }
 
     pub fn get(&self, id: Option<&str>) -> Option<&Report>
@@ -67,47 +74,51 @@ impl Store {
     }
 
     fn compact(&mut self)
-        ensures { self.new ≡ specs.active self.old }
+        ensures { self.new ≡ specs.compacted self.old }
     {
-        if self.head == 0 { return; }
-        if self.head >= self.rows.len() {
-            self.rows.clear();
+        if self.window.head == 0 { return; }
+        if self.window.head >= self.window.rows.len() {
+            self.window.rows.clear();
         } else {
-            drop(self.rows.drain(..self.head));
+            drop(self.window.rows.drain(..self.window.head));
         }
-        self.head = 0;
+        self.window.head = 0;
     }
 
     fn put(&mut self, r: Report) -> Result<(), Error>
         ensures error { elim result [ Ok _ ↦ None | Err e ↦ Some e ] ≡ specs.put_error (specs.active self.old).rows self.old.capacity r }
         ensures atomic { elim result [ Err _ ↦ self.new ≡ self.old | Ok _ ↦ ⊤ ] }
         ensures state { specs.active self.new ≡ specs.advance (specs.active self.old) (specs.make_report r) }
-        ensures bound { elim result [ Err _ ↦ ⊤ | Ok _ ↦ (length (specs.active self.new).rows ≤ self.new.capacity) × (self.new.head ≤ self.new.capacity) × (length self.new.rows ≤ self.new.capacity + self.new.capacity) ] }
+        ensures bound { elim result [ Err _ ↦ ⊤ | Ok _ ↦ (length (specs.active self.new).rows ≤ self.new.capacity) × (self.new.window.head ≤ self.new.capacity) × (length self.new.window.rows ≤ self.new.capacity + self.new.capacity) ] }
     {
         crate::encode::validate(&r)?;
         let rows = self.records();
         if self.capacity < 64 || self.capacity > 256 || rows.len() > self.capacity {
             return Err(Error::Limit);
         }
-        let slot = crate::records::locate(rows, &r.id);
+        let tag = crate::records::tag(&r.id);
+        let slot = crate::records::indexed(rows, &self.window.tags, &r.id, tag);
         if let Some(i) = slot {
             if i >= rows.len() { return Err(Error::Limit); }
             self.compact();
-            self.rows.remove(i);
+            self.window.rows.remove(i);
+            self.window.tags.remove(i);
         } else if rows.len() == self.capacity {
             // Release the oldest strings immediately. Move the live window
             // only after a capacity's worth of consecutive evictions.
-            if self.head < self.capacity && self.head < self.rows.len() {
-                self.rows[self.head] = Report::new(crate::State::Idle);
-                self.head += 1;
+            if self.window.head < self.capacity && self.window.head < self.window.rows.len() {
+                self.window.rows[self.window.head] = Report::new(crate::State::Idle);
+                self.window.head += 1;
             } else {
                 self.compact();
-                self.rows.remove(0);
+                self.window.rows.remove(0);
             }
+            self.window.tags.remove(0);
         } else {
             self.compact();
         }
-        self.rows.push(r);
+        self.window.tags.push(tag);
+        self.window.rows.push(r);
         Ok(())
     }
 
@@ -126,7 +137,8 @@ impl Store {
                 validate_id(id.as_deref())?;
                 let parent = id.as_deref().unwrap_or("").as_bytes();
                 self.compact();
-                self.rows = crate::records::clear(std::mem::take(&mut self.rows), parent);
+                self.window.rows = crate::records::clear(std::mem::take(&mut self.window.rows), parent);
+                self.window.tags = crate::records::index(&self.window.rows);
             }
             Message::Query | Message::Reply(_) => {}
         }
@@ -138,11 +150,12 @@ impl Store {
         ensures bound { length (specs.active self.new).rows ≤ length (specs.active self.old).rows }
     {
         match event {
-            Event::Reset => { self.rows.clear(); self.head = 0; }
+            Event::Reset => { self.window.rows.clear(); self.window.head = 0; self.window.tags.clear(); }
             Event::SoftReset => {}
             Event::ProcessExit | Event::Prompt => {
                 self.compact();
-                self.rows = crate::records::ended(std::mem::take(&mut self.rows), self.drop_idle);
+                self.window.rows = crate::records::ended(std::mem::take(&mut self.window.rows), self.drop_idle);
+                self.window.tags = crate::records::index(&self.window.rows);
             }
         }
     }
@@ -167,6 +180,6 @@ fn invalid_store_parameters_are_atomic()
         store.capacity = capacity;
         let report = Report::new(crate::State::Idle);
         assert!(store.put(report).is_err());
-        assert!(store.rows.is_empty());
+        assert!(store.window.rows.is_empty());
     }
 }

@@ -1,4 +1,4 @@
-from Rattle.osc7501.types use store-Store as Table, store-Event as Event, Prompt, ProcessExit, Reset, SoftReset
+from Rattle.osc7501.types use store-Store as Physical, store-Event as Event, Prompt, ProcessExit, Reset, SoftReset
 from Rattle.osc7501.types use framing-Action
 from Rattle.osc7501.types use scan-Scanner as Scanner, model-Output as Output, Bytes as PassBytes, Sequence
 from Rattle.osc7501.types use Kind as BadKind, Progress, App
@@ -643,13 +643,21 @@ make_report = MakeReport
 abbrev pub put_error : List Report → ℕ → Report → Option model-Error
 put_error rows cap r = replace_error rows cap (location rows r) r
 
+pub record Table : Type 0 where
+    pub rows : List Report
+    pub capacity : ℕ
+    pub drop_idle : Bool
+
 abbrev pub initial : ℕ → Table
-initial cap = record { head = 0; rows = []; drop_idle = false;
+initial cap = record { rows = []; drop_idle = false;
     capacity = cond (ltb cap 64) 64 (cond (ltb 256 cap) 256 cap) }
 
 -- Only live reports participate in ordering, capacity and lookup.
-abbrev pub active : Table → Table
-active t = record t { head = 0; rows = drop t.head t.rows }
+abbrev pub active : Physical → Table
+active t = record { rows = drop t.window.head t.window.rows; capacity = t.capacity; drop_idle = t.drop_idle }
+
+abbrev pub compacted : Physical → Physical
+compacted t = record t { window = record t.window { head = 0; rows = (active t).rows } }
 
 abbrev pub lifetime : Table → Event → Table
 lifetime s Reset = record s { rows = [] }

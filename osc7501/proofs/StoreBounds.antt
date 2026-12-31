@@ -1,5 +1,6 @@
+from Rattle.osc7501.specs use Table
 -- A store keeps the capacity chosen at construction for its entire lifetime.
-from Rattle.osc7501.types use store-Store as Table, store-Event as Event, Prompt,
+from Rattle.osc7501.types use store-Event as Event, Prompt,
     ProcessExit, Reset, SoftReset, model-Report as Row, model-Message as Msg,
     Report, Query, Reply, Clear, model-Error as Error
 use Rattle.osc7501.specs as s

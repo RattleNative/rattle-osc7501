@@ -90,3 +90,42 @@ pub(crate) fn resolve<'a>(rows: &'a [Report], id: &[u8]) -> Option<&'a str>
     }
     best
 }
+
+// A tag is only a negative filter. Equal suffixes still require exact lookup.
+pub(crate) fn tag(id: &Option<String>) -> u32
+    ensures { result ≡ specs.store.suffix 0 (specs.store.address id.now) }
+{
+    let mut code = 0u32;
+    for &b in address(id) {
+        code = (code % 65536) * 256 + b as u32;
+    }
+    code
+}
+
+pub(crate) fn index(rows: &[Report]) -> Vec<u32>
+    ensures { result ≡ specs.store.tags rows.now }
+{
+    let mut out = Vec::with_capacity(rows.len());
+    for row in rows {
+        out.push(tag(&row.id));
+    }
+    out
+}
+
+fn contains(tags: &[u32], needle: u32) -> bool
+    ensures { result ≡ specs.store.has needle tags.now }
+{
+    let mut found = false;
+    for &t in tags {
+        found = found | (needle == t);
+    }
+    found
+}
+
+pub(crate) fn indexed(rows: &[Report], tags: &[u32], id: &Option<String>, needle: u32) -> Option<usize>
+    requires { (tags.now ≡ specs.store.tags rows.now) × (needle ≡ specs.store.suffix 0 (specs.store.address id.now)) }
+    ensures { result ≡ specs.store.find specs.subtree rows.now (specs.store.address id.now) 0 }
+{
+    if !contains(tags, needle) { return None; }
+    locate(rows, id)
+}

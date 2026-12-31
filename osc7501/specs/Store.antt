@@ -1,3 +1,5 @@
+from Prim.Native.Nat use zero, suc
+from RattleGenerated.Prelude use ◌*◌, ◌%◌, ◌≡◌, ◌++◌, take, drop, refl, ◌||◌
 from Rattle.osc7501.types use model-Report as Report, model-State as State, Idle, Working, Blocked, Done, Error
 from RattleGenerated.Prelude use
     Bool, List, Option, None, Some, [], true, false, cond, eqb, leb, length, ℕ, ◌&&◌, ◌+◌, ◌∷◌
@@ -38,3 +40,34 @@ resolve contains (r ∷ tail) id depth best =
         | Some a ↦ cond (leb depth width && contains id path)
             (resolve contains tail id width (Some a)) skip
     ]
+
+
+abbrev pub suffix : ℕ → List ℕ → ℕ
+suffix n [] = n
+suffix n (b ∷ bs) = suffix ((n % 65536) * 256 + b) bs
+
+abbrev pub has : ℕ → List ℕ → Bool
+has n [] = false
+has n (k ∷ ks) = eqb n k || has n ks
+
+abbrev pub tags : List Report → List ℕ
+tags [] = []
+tags (r ∷ rs) = suffix 0 (address r.id) ∷ tags rs
+
+pub tags_len : (xs : List Report) → length (tags xs) ≡ length xs
+tags_len [] = refl
+tags_len (r ∷ rs) = rw (tags_len rs)
+
+pub tags_append : (xs ys : List Report) → tags (xs ++ ys) ≡ tags xs ++ tags ys
+tags_append [] ys = refl
+tags_append (r ∷ rs) ys = rw (tags_append rs ys)
+
+pub tags_take : (n : ℕ) (xs : List Report) → tags (take n xs) ≡ take n (tags xs)
+tags_take zero xs = refl
+tags_take (suc n) [] = refl
+tags_take (suc n) (r ∷ rs) = rw (tags_take n rs)
+
+pub tags_drop : (n : ℕ) (xs : List Report) → tags (drop n xs) ≡ drop n (tags xs)
+tags_drop zero xs = refl
+tags_drop (suc n) [] = refl
+tags_drop (suc n) (r ∷ rs) = tags_drop n rs

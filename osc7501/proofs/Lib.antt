@@ -1,3 +1,6 @@
+from Rattle.osc7501.types use model-Report as Row
+from RattleGenerated.Prelude use None, ◌+◌
+from Rattle.osc7501.specs.Store use tags_len, tags_append, tags_take, tags_drop
 from Prim.Native.Nat use zero, suc
 from RattleGenerated.Prelude use ℕ, List, true, false, ◌≡◌, ◌∷◌, take, eqb, [], refl, ◌++◌, length
 use Rattle.osc7501.specs as s
@@ -40,4 +43,11 @@ same_bytes [] (b ∷ bs) h = grind
 same_bytes (a ∷ aa) [] h = grind
 same_bytes (a ∷ aa) (b ∷ bs) h = grind (same_bytes aa bs (grind))
 
-pub ruleset default_tactic = (auto, same_bytes, drop_of_length-le, drop-append_of_le, drop-drop, drop-set_of_lt, length-drop, different_last, same_path, no_marker, normalize_append, octets_append, length-append, test_in, rejected_utf8, append-nil, append_assoc, strip_pad, strip_symbol, trim_space, trim_keep)
+
+pub missing : (rs : List Row) (key : List ℕ) (i : ℕ) →
+    s.store.has (s.store.suffix 0 key) (s.store.tags rs) ≡ false →
+    s.store.find s.subtree rs key i ≡ None
+missing [] key i h = refl
+missing (r ∷ rs) key i h = grind (same_path, same_bytes, missing rs key (i + 1) (grind))
+
+pub ruleset default_tactic = (auto, missing, tags_len, tags_append, tags_take, tags_drop, same_bytes, drop_of_length-le, drop-append_of_le, drop-drop, drop-set_of_lt, length-drop, different_last, same_path, no_marker, normalize_append, octets_append, length-append, test_in, rejected_utf8, append-nil, append_assoc, strip_pad, strip_symbol, trim_space, trim_keep)
