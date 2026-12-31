@@ -24,6 +24,15 @@ split a b c = (a / 4, a % 4 * 16 + b / 16, b % 16 * 4 + c / 64, c % 64)
 abbrev pub join : ℕ → ℕ → ℕ → ℕ → ℕ × ℕ × ℕ
 join w x y z = (w * 4 + x / 16, x % 16 * 16 + y / 4, y % 4 * 64 + z)
 
+-- A quartet packed in a 24-bit word has the same three bytes as join.
+-- This models the arithmetic after validation, independently of lane layout.
+abbrev pub packed : ℕ → ℕ → ℕ → ℕ → ℕ
+packed w x y z = w * 262144 + x * 4096 + y * 64 + z
+
+pub packed_join : (w x y z : ℕ) → w < 64 → x < 64 → y < 64 → z < 64 →
+    let p = packed w x y z in (p / 65536, p / 256 % 256, p % 256) ≡ join w x y z
+packed_join w x y z hw hx hy hz = grind
+
 pub block_roundtrip : (a b c : ℕ) → a < 256 → b < 256 → c < 256 →
     let q = split a b c in join q.0 q.1 q.2 q.3 ≡ (a, b, c)
 block_roundtrip a b c ha hb hc = grind
