@@ -160,3 +160,27 @@ The table shows the median of seven runs on Linux x86-64, AMD Ryzen AI Max+ 395,
 | Decode | The resulting 73-byte ST frame | 123 |
 | Scan | The same frame between two plain byte runs | 245 |
 | Evict | Clone and insert the next of 257 IDs into a full 256-record store | 448 |
+
+## Native decoder comparison after v1.0.0-rc.1
+
+Run `bench/run.sh 200000` for the original workloads and `bench/run.sh 20000 --decode`
+for short, repeated-field and long reports. The extra cases check the decoded
+percentage and message length. CI runs both modes as smoke tests.
+
+The table compares the library at `c002057` with `95f9ae5` using the same
+`//bench` harness from `5be927b` for both builds. Measurements are median ns/op
+over 15 runs alternating which binary ran first, pinned to logical CPU 9 on
+Linux x86-64, Ryzen AI Max+ 395, local Rattle checkout `e63b872a8`.
+All paired checksums matched. Each call includes framing, validation and owned
+message construction. Input construction is outside the timed loop.
+
+| Decode input | Before | After | Time saved |
+|---|---:|---:|---:|
+| Working report, BEL | 36 | 29 | 19% |
+| Working report with two progress fields, BEL | 72 | 55 | 24% |
+| 73-byte working report with ID, progress and message, ST | 151 | 110 | 27% |
+| Working report with 1,920 bytes of message text, ST | 5,594 | 3,873 | 31% |
+
+Whole-program builds are sensitive to changes in the benchmark itself.
+With the original harness from `c002057`, nine runs of the same 73-byte
+case measured 140 and 116 ns/op respectively (17% less time).
