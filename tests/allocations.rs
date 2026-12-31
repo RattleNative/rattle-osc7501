@@ -1,7 +1,9 @@
 // Single-threaded probe for the Rust compatibility build.
 use osc7501::{Direction, Error, Message, Terminator, decode_body};
 use std::alloc::{GlobalAlloc, Layout, System};
-use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicPtr, AtomicUsize, Ordering::Relaxed};
+
+static WATCH: AtomicPtr<u8> = AtomicPtr::new(std::ptr::null_mut());
 
 static CALLS: AtomicUsize = AtomicUsize::new(0);
 
@@ -19,6 +21,9 @@ unsafe impl GlobalAlloc for Counter {
     }
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        if WATCH.load(Relaxed) == ptr {
+            WATCH.store(std::ptr::null_mut(), Relaxed);
+        }
         unsafe { System.dealloc(ptr, layout) }
     }
 }
@@ -34,7 +39,29 @@ fn measure(body: &[u8], budget: usize) -> Result<Message, Error> {
     result
 }
 
+// Track the actual message buffer, since growing the backing vector can
+// also deallocate memory on the same update.
+fn check_eviction() {
+    use osc7501::{Report, State, Store};
+    let mut store = Store::new(64);
+    for i in 0..200 {
+        let mut r = Report::new(State::Done);
+        r.id = Some(format!("job/{i}"));
+        r.msg = Some("x".repeat(2048));
+        if i >= 64 {
+            let oldest = store.records()[0].msg.as_ref().unwrap();
+            WATCH.store(oldest.as_ptr().cast_mut(), Relaxed);
+        }
+        store.apply(Message::Report(r)).unwrap();
+        assert!(
+            WATCH.load(Relaxed).is_null(),
+            "eviction retained message at step {i}"
+        );
+    }
+}
+
 fn main() {
+    check_eviction();
     #[cfg(borrowed)]
     check_borrowed();
     assert_eq!(measure(b"id=build/test:state=bad", 0), Err(Error::State));
