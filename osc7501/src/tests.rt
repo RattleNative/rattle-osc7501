@@ -860,3 +860,22 @@ fn pair_boundaries_across_vector_blocks()
         assert_eq!(decode_body(&body, Terminator::St, Direction::ToTerminal), Err(Error::Framing));
     }
 }
+
+#[test]
+#[partial]
+fn progress_uses_the_final_state_even_after_a_long_decimal()
+{
+    let mut body = b"state=working:progress=1:progress=".to_vec();
+    body.resize(4000, b'0');
+    body.extend_from_slice(b"42:state=");
+    for state in [State::Done, State::Error, State::Idle, State::Working, State::Blocked] {
+        let mut input = body.clone();
+        input.extend_from_slice(state.name().as_bytes());
+        let mut expected = Report::new(state);
+        if matches!(state, State::Working | State::Blocked) {
+            expected.progress = Some(42);
+        }
+        assert_eq!(decode_body(&input, Terminator::St, Direction::ToTerminal),
+                   Ok(Message::Report(expected)));
+    }
+}

@@ -104,8 +104,14 @@ fn finish<'a>(raw: crate::parser::Raw<'a>, id: Option<&'a str>, title: Option<St
         None
     };
     let kind = if state.allows_kind() { Kind::parse(raw.kind) } else { None };
-    let n = percent(raw.progress);
-    let progress = if state.allows_progress() && n <= 100 { Some(n) } else { None };
+    // A finished report can contain thousands of leading zeros.
+    // Skip decimal conversion when the state discards progress.
+    let progress = if state.allows_progress() {
+        let n = percent(raw.progress);
+        if n <= 100 { Some(n) } else { None }
+    } else {
+        None
+    };
     Ok(MessageRef::Report(ReportRef {
         state,
         id,
