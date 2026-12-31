@@ -14,7 +14,12 @@ pub(crate) fn value(input: &[u8]) -> bool
     ensures { result ≡ specs.value_bytes input.now }
 {
     for &b in input {
-        if !crate::allowed(b) && b != b',' && b != b'/' && b != b'=' { return false; }
+        // The punctuation +,-./ and digits form a single ASCII interval.
+        if b >= b'a' {
+            if b > b'z' { return false; }
+        } else if b < b'A' {
+            if (b < b'+' || b > b'9') && b != b'=' { return false; }
+        } else if b > b'Z' && b != b'_' { return false; }
     }
     true
 }
