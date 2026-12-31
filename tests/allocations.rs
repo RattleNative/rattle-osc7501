@@ -35,6 +35,8 @@ fn measure(body: &[u8], budget: usize) -> Result<Message, Error> {
 }
 
 fn main() {
+    #[cfg(borrowed)]
+    check_borrowed();
     assert_eq!(measure(b"id=build/test:state=bad", 0), Err(Error::State));
     assert_eq!(measure(b"id=build/test:title=A", 0), Err(Error::Title));
     assert_eq!(
@@ -51,4 +53,56 @@ fn main() {
     };
     assert_eq!(report.id.as_deref(), Some("build/test"));
     assert_eq!(report.msg.as_deref(), Some("Running tests"));
+}
+
+#[cfg(borrowed)]
+fn check_borrowed() {
+    use osc7501::{MessageRef, decode, decode_ref};
+    use std::io::Read;
+    let mut input = Vec::new();
+    std::io::stdin().read_to_end(&mut input).unwrap();
+    let mut rest = input.as_slice();
+    let mut cases = 0;
+    while !rest.is_empty() {
+        let len = u32::from_le_bytes(rest[..4].try_into().unwrap()) as usize;
+        let (body, tail) = rest[4..].split_at(len);
+        rest = tail;
+        for end in [b"\x07".as_slice(), b"\x1b\\"] {
+            let frame = [osc7501::PREFIX, body, end].concat();
+            for dir in [Direction::ToProgram, Direction::ToTerminal] {
+                assert_eq!(
+                    decode_ref(&frame, dir).map(|(m, e)| (m.into_owned(), e)),
+                    decode(&frame, dir)
+                );
+                cases += 1;
+            }
+        }
+    }
+    assert_eq!(cases, 580);
+    let frame = b"\x1b]7501;state=working:id=old:id=job:app=cli\x07";
+    CALLS.store(0, Relaxed);
+    let (
+        MessageRef::Report {
+            id: Some(id),
+            app: Some(app),
+            ..
+        },
+        _,
+    ) = decode_ref(frame, Direction::ToTerminal).unwrap()
+    else {
+        panic!()
+    };
+    assert_eq!(CALLS.load(Relaxed), 0);
+    assert_eq!((id, app), ("job", "cli"));
+    assert!(frame.as_ptr_range().contains(&id.as_ptr()));
+    assert!(frame.as_ptr_range().contains(&app.as_ptr()));
+    let frame = b"\x1b]7501;state=working:id=build/test:progress=40:msg=UnVubmluZyB0ZXN0cw==\x1b\\";
+    CALLS.store(0, Relaxed);
+    let (m, end) = decode_ref(frame, Direction::ToTerminal).unwrap();
+    assert!(CALLS.load(Relaxed) <= 1);
+    assert_eq!(
+        Ok((m.into_owned(), end)),
+        decode(frame, Direction::ToTerminal)
+    );
+    println!("Borrowed decode passed {cases} comparisons and allocation budgets");
 }
