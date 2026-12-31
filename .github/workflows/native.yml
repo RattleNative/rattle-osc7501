@@ -99,6 +99,8 @@ jobs:
           bench/run.sh 1000 --decode
           bench/borrowed/run.sh 1000
           bench/simd/run.sh 1000
+          python3 bench/test_track.py
+          python3 bench/track.py >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v6
         if: matrix.suite == 'verify' || matrix.suite == 'rebuild'
         with:
