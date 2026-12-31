@@ -47,6 +47,7 @@ def change(current, previous):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bin-dir", type=Path, default=BIN)
     parser.add_argument("--save", type=Path)
     parser.add_argument("--baseline", type=Path)
     args_cli = parser.parse_args()
@@ -62,7 +63,7 @@ def main():
         samples = []
         previous = None
         for _ in range(SAMPLES):
-            output = subprocess.check_output([BIN / binary, *args], text=True)
+            output = subprocess.check_output([args_cli.bin_dir / binary, *args], text=True)
             times, sums = parse(output, int(args[0]), expected)
             if previous is not None and sums != previous:
                 raise ValueError("checksum changed between samples")

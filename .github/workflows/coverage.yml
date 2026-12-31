@@ -28,3 +28,27 @@ jobs:
           tests/bridge-coverage.sh
           echo '### Rust bridge on the host' >> "$GITHUB_STEP_SUMMARY"
           sed 's/^/    /' build/bridge-coverage/report.txt >> "$GITHUB_STEP_SUMMARY"
+
+  arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    env:
+      RUSTUP_TOOLCHAIN: nightly-2026-08-15
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check the ARM64 host and install portable SIMD support
+        run: |
+          test "$(uname -m)" = aarch64
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          rustc -vV
+      - name: Exercise the SIMD source on ARM64 with Rust
+        run: |
+          set -o pipefail
+          tests/portable.sh | tee build-arm64.log
+          echo '## ARM64 Linux, Rust portable SIMD' >> "$GITHUB_STEP_SUMMARY"
+          sed -n '/^### Native benchmarks/,$p' build-arm64.log >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: arm64-rust-timings
+          path: build/portable/timings.json
+          if-no-files-found: error
