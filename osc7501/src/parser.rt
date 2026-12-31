@@ -88,8 +88,8 @@ pub(crate) struct Raw<'a> {
     pub msg: &'a [u8],
 }
 
-fn assign<'a>(mut raw: Raw<'a>, key: &[u8], val: &'a [u8]) -> Raw<'a>
-    ensures { specs.view result ≡ specs.assign (specs.view raw) key.now val.now }
+fn assign<'a>(raw: &mut Raw<'a>, key: &[u8], val: &'a [u8])
+    ensures { specs.view raw.new ≡ specs.assign (specs.view raw.old) key.now val.now }
 {
     if key == b"state" { raw.state = val; }
     else if key == b"id" { raw.id = val; }
@@ -98,16 +98,15 @@ fn assign<'a>(mut raw: Raw<'a>, key: &[u8], val: &'a [u8]) -> Raw<'a>
     else if key == b"app" { raw.app = val; }
     else if key == b"title" { raw.title = val; }
     else if key == b"msg" { raw.msg = val; }
-    raw
 }
 
-fn apply<'a>(raw: Raw<'a>, pair: &'a [u8]) -> Result<Raw<'a>, Error>
-    ensures { elim result [ Err e ↦ Err e | Ok r ↦ Ok (specs.view r) ] ≡ specs.apply (specs.view raw) pair.now }
+fn apply<'a>(raw: &mut Raw<'a>, pair: &'a [u8]) -> Result<(), Error>
+    ensures { elim result [ Err e ↦ Err e | Ok _ ↦ Ok (specs.view raw.new) ] ≡ specs.apply (specs.view raw.old) pair.now }
 {
     if let Some((k, v)) = field(pair, true)? {
-        return Ok(assign(raw, k, v));
+        assign(raw, k, v);
     }
-    Ok(raw)
+    Ok(())
 }
 
 /// Width counts bytes already visited in the unconsumed suffix.
@@ -120,12 +119,13 @@ pub(crate) fn collect(body: &[u8]) -> Result<Raw<'_>, Error>
     for &b in body {
         if b == b':' {
             let (pair, tail) = rest.split_at(width);
-            raw = apply(raw, pair)?;
+            apply(&mut raw, pair)?;
             rest = tail.split_at(1).1;
             width = 0;
         } else {
             width += 1;
         }
     }
-    apply(raw, rest)
+    apply(&mut raw, rest)?;
+    Ok(raw)
 }
