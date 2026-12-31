@@ -778,3 +778,35 @@ fn framing_minimum_and_control_fallback()
         assert_eq!(decode_body(&body, Terminator::Bel, Direction::ToTerminal), Err(Error::Framing));
     }
 }
+
+#[test]
+#[partial]
+fn long_and_short_value_alphabets_match()
+{
+    for n in [31, 32, 33, 63, 64, 65, 127, 128, 129, 2732] {
+        let mut input = vec![b'A'; n];
+        for pos in [0, n / 2, n - 1] {
+            for b in 0..=255u8 {
+                input[pos] = b;
+                assert_eq!(crate::parser::value(&input),
+                    b.is_ascii_alphanumeric() || b"_.,+/=-".contains(&b));
+            }
+            input[pos] = b'A';
+        }
+    }
+}
+
+#[test]
+#[partial]
+fn decoded_line_boundaries()
+{
+    for n in [0, 15, 16, 31, 32, 63, 64, 127, 128, 2044] {
+        let prefix = "x".repeat(n);
+        for tail in [" ", "~", "✓", "\u{a0}", "🎵"] {
+            assert!(crate::text::single_line(&format!("{prefix}{tail}")));
+        }
+        for tail in ["\u{1f}", "\u{7f}", "\u{80}", "\u{9f}"] {
+            assert!(!crate::text::single_line(&format!("{prefix}{tail}")));
+        }
+    }
+}

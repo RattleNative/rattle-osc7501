@@ -10,9 +10,26 @@ pub(crate) fn key(input: &[u8]) -> bool
     true
 }
 
+// Combine byte tests without short-circuiting so the optimizer can check
+// multiple lanes. Wrapping subtraction maps bytes below a range outside it.
+fn long_value(input: &[u8]) -> bool
+    ensures { result ≡ specs.value_bytes input.now }
+{
+    let mut valid = true;
+    for &b in input {
+        // The punctuation +,-./ and digits form one contiguous interval.
+        valid = valid & ((b.wrapping_sub(b'+') <= 14) | (b == b'=') |
+                         (b.wrapping_sub(b'A') <= 25) | (b == b'_') |
+                         (b.wrapping_sub(b'a') <= 25));
+    }
+    valid
+}
+
 pub(crate) fn value(input: &[u8]) -> bool
     ensures { result ≡ specs.value_bytes input.now }
 {
+    // Small values benefit from an early return on the first invalid byte.
+    if input.len() >= 32 { return long_value(input); }
     for &b in input {
         // The punctuation +,-./ and digits form a single ASCII interval.
         if b >= b'a' {

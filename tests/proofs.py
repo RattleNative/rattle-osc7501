@@ -67,6 +67,9 @@ if __name__ == "__main__":
            "`decode-own` has goals")
     reject("src/parser.rt", "low >= 28", "low >= 27", "`parser-intact` has goals")
     reject("src/parser.rt", "c == 27", "c == 25", "`parser-intact` has goals")
+    reject("src/parser.rt", "wrapping_sub(b'+') <= 14", "wrapping_sub(b'+') <= 15",
+           "`parser-long_value` has goals")
+    reject("src/text.rt", "high < 127", "high <= 127", "`text-single_line` has goals")
     reject("src/parser.rt", "b > b'9'", "b > b'8'", "`parser-value` has goals")
     reject("src/lib.rt", "specs.value_bytes id.now ≡ true", "specs.value_bytes id.now ≡ false",
            "`valid_id` has goals")
