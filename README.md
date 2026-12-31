@@ -115,7 +115,7 @@ bench/run.sh 100000
 bench/borrowed/run.sh 100000
 ```
 
-The test suite includes all 185 [termstate vectors](tests/fixtures/README.md), generated text and store cases, and 10,000 deterministic stream mutations in both directions. LLVM measures the shared library through a Rust compatibility build. Native Rattle verification runs separately.
+The test suite includes all 185 [termstate vectors](tests/fixtures/README.md), generated text and store cases, and 10,000 deterministic stream mutations in both directions. LLVM measures the Rust compatibility build, which uses scalar equivalents of the native SIMD routines. Native Rattle verification runs separately.
 
 ## Compatibility before 1.0
 

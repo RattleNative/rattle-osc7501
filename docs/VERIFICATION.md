@@ -28,6 +28,7 @@ Run `./check.sh` with the compiler and Bazel described in the [native workflow](
 ## How the models connect to the code
 
 - **Base64.** The [byte codec](../osc7501/src/base64.rt) implements `padded`, `strip`, `size`, `recover` and `decode`. Each loop decreases the length of the remaining slice. The [list theorems](../osc7501/specs/Base64.antt) connect those contracts for arbitrary finite byte lists, including both partial tails and insufficient output limits. [Text decoding](../osc7501/src/text.rt) uses the core library’s UTF-8 decision lemmas. The byte loop rejects C0, DEL and the UTF-8 encodings of C1 on valid text.
+- **Native SIMD.** [Classification](../osc7501/specs/Lanes.antt) proves the vector operations agree with the alphabet for all bytes. [Packing](../osc7501/specs/Packing.antt) relates the shifts and additions to four consecutive little-endian words. The [implementation proofs](../osc7501/proofs/Lib.antt) connect those words to each decoded triple, the scalar tail and the exact first colon. This covers the [native routines](../osc7501/src/lanes.rt) under the Rattle SIMD contracts. The standalone experiment below has different code.
 - **Reports.** The [round-trip proof](../osc7501/proofs/Roundtrip.antt) starts with `Printable`. This requires the existing `admissible` path, app, state, progress and byte limits, UTF-8 for strings and single-line title and message values. `walk_pieces` relates the byte loop to colon splitting. `collect_report` recovers all seven slots, including padded Base64. `report` reconstructs the typed value. `encode_decode` combines the [writer](../osc7501/src/encode.rt) and [decoder](../osc7501/src/decode.rt) specifications and proves that both succeed. The inverse claim that arbitrary accepted input re-encodes byte for byte would be false because decoding accepts noncanonical forms.
 - **Permissive input.** The [decoder specification](../osc7501/specs/Lib.antt) checks the body budget before framing controls and direction. Each field splits at its first equals sign. Length and ID checks precede value filtering. Unknown keys leave the report unchanged after field checks. The last syntactically accepted occurrence wins. The decoder checks title and message before acting on a clear or rejecting an unknown state. Capability lists retain known tokens in order, including duplicates. These contracts capture implementation policy. The pinned conformance vectors independently check examples against the protocol.
 - **Scanner.** `framing::step` handles prefix overlap, cancellation, opaque strings and terminators. `buffer` specifies changes to retained and passthrough bytes. `finish` releases partial prefixes at EOF. Raw events describe individual passthrough bytes or complete bodies with wire lengths and terminators. The [public scanner](../osc7501/src/scan.rt) assembles runs and calls `decode_body`. The `feed` contract preserves the direction and gives the final state and normalized output. `decoded_trace` and `through_eof` in [Events.antt](../osc7501/proofs/Events.antt) relate those outputs to the raw model. Only the grouping of adjacent passthrough bytes can vary.
@@ -47,7 +48,7 @@ The [crate root](../osc7501/src/lib.rt) sets `#![total]`. This makes termination
 
 Totality does not guarantee successful allocation, sufficient stack or functional correctness. The store contracts describe returned results. Rattle is a [research preview](https://github.com/anthropics/rattle#security-considerations). The JavaScript adapter and host application fall outside the native proof.
 
-After a successful build, run `python3 tests/proofs.py`. The suite makes 75 separate changes in temporary packages and requires a specific rejection for each. These include a panic and an infinite loop in the report constructor, changed report defaults, corrupted feature query and DA1 bytes, incorrect field keys, a corrupted round-trip conclusion, wrong decoder errors, broken framing, incorrect Base64 output, a missed cancellation, a reversed idle policy, a dropped chunk, inverted key and path checks, a policy change that overwrites capacity, missed eviction, an incorrect uniqueness predicate and a skipped replay step. An unrelated compiler or build error fails the test.
+After a successful build, run `python3 tests/proofs.py`. The suite makes 75 separate changes in temporary packages and requires a specific rejection for each. CI runs three groups of 25. [Suite tests](../tests/test_proofs.py) check that every case appears exactly once and every replacement site is unique. These include a panic and an infinite loop in the report constructor, changed report defaults, corrupted feature query and DA1 bytes, incorrect field keys, a corrupted round-trip conclusion, wrong decoder errors, broken framing, incorrect Base64 output, a missed cancellation, a reversed idle policy, a dropped chunk, inverted key and path checks, a policy change that overwrites capacity, missed eviction, an incorrect uniqueness predicate and a skipped replay step. An unrelated compiler or build error fails the test.
 
 ## How far the native proof reaches
 
@@ -136,7 +137,7 @@ The command verifies each bundle against HEAD, checks that toolchain identifiers
 | Rust bridge on the host, LLVM | 99% | 100% | 97% regions |
 | JavaScript protocol adapter, Node.js | 99% | 100% | 95% branches |
 
-[tests/coverage.sh](../tests/coverage.sh) uses Rust 2024 with matching LLVM tools. [The compatibility step](../tests/compat.sh) blanks the Rattle annotations in a temporary copy and preserves source line numbers. The measured executable imports the production library. The script runs unit tests separately and excludes their code, the driver, and toolchain sources from the report. Inspect `build/coverage/report.txt` and `build/coverage/lines.txt`.
+[tests/coverage.sh](../tests/coverage.sh) uses Rust 2024 with matching LLVM tools. [The compatibility step](../tests/compat.sh) blanks Rattle annotations in a temporary copy. It substitutes scalar implementations for the four native SIMD functions in `lanes.rt` because stable Rust lacks those vector APIs. The rest of the codec, including the 16-symbol block and tail logic, is shared. LLVM measures the Rust version. Native tests check every input byte in every lane and every adjacent pair of valid sextets within each quartet. The script runs unit tests separately and excludes their code, the driver, and toolchain sources from the report. Inspect `build/coverage/report.txt` and `build/coverage/lines.txt`.
 
 ```sh
 rustup component add llvm-tools-preview
@@ -340,6 +341,14 @@ seven runs per workload. Missing rows, wrong operation counts and checksum
 changes fail the check. Compare timing trends on similar machines. There
 is no wall-clock threshold on shared runners.
 
+CI publishes the raw samples and commit as `timings.json` in the `timings`
+artifact. When the most recent successful main push has that artifact,
+the summary compares median times for matching workload names, operation
+counts and checksums. The first run establishes the baseline. To compare
+two local builds, run `python3 bench/track.py --save before.json` on the
+first build and `python3 bench/track.py --baseline before.json --save after.json`
+after rebuilding the three native executables.
+
 ### Experimental SIMD scope
 
 The [separate native executable](../bench/simd/src/main.rs) decodes 160
@@ -347,10 +356,33 @@ full blocks of 16 symbols to 1,920 bytes. On CPU 13 its scalar reference
 and SIMD implementation measured 999 and 332 ns/op (seven runs, 10,000
 operations each). Both include output allocation. Neither includes framing,
 padding, partial groups, UTF-8 validation or field handling. The public
-decoder still uses the verified scalar codec.
+decoder uses a separately verified SIMD implementation and scalar tails.
 
 Before timing, the executable compares all 256 byte values at each of 16
 positions and all 4,096 pairs of valid symbols at each of 12 adjacent
 positions within quartets. The [packed_join theorem](../osc7501/specs/Base64.antt)
-proves the arithmetic for four valid sextets. The SIMD alphabet mapping,
-byte shuffles, masks and loads are covered by runtime comparisons only.
+proves the arithmetic for four valid sextets. The experiment’s own byte shuffles, masks and loads are covered by runtime comparisons only.
+
+### Public decoder with verified native SIMD
+
+The same Linux host and local compiler as above ran 51 alternating pairs on
+logical CPU 14. The original benchmark used 100,000 operations per default
+workload and 10,000 for each extra report. All paired checksums matched.
+Times below are median ns/op.
+
+| Workload | 47df21a | 3a2804e |
+|---|---:|---:|
+| Encode | 53 | 53 |
+| Decode, 73 bytes | 78 | 70 |
+| Decode, short report | 25 | 25 |
+| Decode, repeated fields | 37 | 34 |
+| Decode, 1,920 bytes of text | 1,331 | 919 |
+| Scan | 228 | 222 |
+| Evict | 41 | 41 |
+
+The separate borrowed executable ran 100,000 operations per workload in
+each of 51 alternating pairs. Owned decode measured 84 and 75 ns, and
+borrowed decode measured 71 and 63 ns. Both paths share the verified
+16-symbol decoder, the first-colon search and the wire alphabet check
+for values of at least 16 bytes. Short final groups retain scalar padding
+and unused-bit checks.
