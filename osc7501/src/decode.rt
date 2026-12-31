@@ -30,18 +30,28 @@ fn report(body: &[u8]) -> Result<Message, Error>
     finish(raw, id, title, msg)
 }
 
-fn identifier(input: &[u8]) -> Result<Option<String>, Error>
-    ensures { result ≡ specs.identifier input.now }
+fn identifier(input: &[u8]) -> Result<Option<&str>, Error>
+    ensures { elim result [ Err e ↦ Err e | Ok id ↦ Ok (elim id [ None ↦ None | Some s ↦ Some s.now ]) ] ≡ specs.identifier input.now }
 {
     if input.is_empty() { return Ok(None); }
-    Ok(Some(text::utf8(input.to_vec()).ok_or(Error::Id)?))
+    Ok(Some(std::str::from_utf8(input).ok().ok_or(Error::Id)?))
 }
 
-fn finish(raw: crate::parser::Raw<'_>, id: Option<String>, title: Option<String>, msg: Option<String>) -> Result<Message, Error>
-    ensures { result ≡ specs.finish_report (specs.view raw) id title msg }
+// Keep the ID borrowed until the text and state checks succeed.
+fn own(id: Option<&str>) -> Option<String>
+    ensures { result ≡ elim id [ None ↦ None | Some s ↦ Some s.now ] }
+{
+    match id {
+        None => None,
+        Some(s) => Some(String::from(s)),
+    }
+}
+
+fn finish(raw: crate::parser::Raw<'_>, id: Option<&str>, title: Option<String>, msg: Option<String>) -> Result<Message, Error>
+    ensures { result ≡ specs.finish_report (specs.view raw) (elim id [ None ↦ None | Some s ↦ Some s.now ]) title msg }
 {
     if raw.state == b"clear" {
-        return Ok(Message::Clear(id));
+        return Ok(Message::Clear(own(id)));
     }
     let state = State::parse(raw.state).ok_or(Error::State)?;
     let app = if valid_app(raw.app) {
@@ -54,7 +64,7 @@ fn finish(raw: crate::parser::Raw<'_>, id: Option<String>, title: Option<String>
     let progress = if state.allows_progress() && n <= 100 { Some(n) } else { None };
     Ok(Message::Report(Report {
         state,
-        id,
+        id: own(id),
         app,
         kind,
         progress,
