@@ -173,8 +173,8 @@ fn has_colon(block: &[u8]) -> bool
     found
 }
 
-// Skip only complete blocks with no separator. The first matching block
-// and the short tail use the exact first-byte search.
+// Skip colon-free 128-byte blocks, then find the first matching lane
+// in groups of sixteen. Only the final short tail needs a scalar scan.
 fn next_colon(input: &[u8]) -> usize
     ensures step { (r : specs.Raw) → specs.step_pair input.now result r ≡ specs.scan_pairs input.now input.now 0 r }
     ensures { result ≡ specs.first input.now 58 0 }
@@ -187,6 +187,12 @@ fn next_colon(input: &[u8]) -> usize
         if has_colon(block) { break; }
         skipped += 128;
         rest = tail;
+    }
+    while rest.len() >= 16 {
+        let offset = crate::lanes::colon(rest);
+        if offset < 16 { return skipped + offset; }
+        skipped += 16;
+        rest = rest.split_at(16).1;
     }
     skipped + first(rest, b':')
 }

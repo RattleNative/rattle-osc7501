@@ -25,4 +25,8 @@ pub(crate) fn pack(ds: &[u8; 16]) -> [u8; 16] {
     }
     result
 }
+
+pub(crate) fn colon(input: &[u8]) -> usize {
+    input[..16].iter().position(|&b| b == b':').unwrap_or(16)
+}
 RS

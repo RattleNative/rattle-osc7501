@@ -845,7 +845,7 @@ fn suffix_collisions_survive_updates_eviction_and_filtering()
 #[partial]
 fn pair_boundaries_across_vector_blocks()
 {
-    for n in [127, 128, 129, 255, 256, 257, 1024, 4050] {
+    for n in [15, 16, 17, 31, 32, 33, 127, 128, 129, 255, 256, 257, 1024, 4050] {
         let mut body = b"extra=".to_vec();
         body.resize(n, b'a');
         body.extend_from_slice(b"::state=working:progress=45::");
@@ -957,5 +957,18 @@ fn packed_lanes_match_scalar_quartets()
                 }
             }
         }
+    }
+}
+
+#[test]
+#[partial]
+fn first_colon_in_each_lane()
+{
+    let mut bytes = [b'='; 17];
+    bytes[16] = b':';
+    assert_eq!(crate::lanes::colon(&bytes), 16);
+    for i in (0..16).rev() {
+        bytes[i] = b':';
+        assert_eq!(crate::lanes::colon(&bytes), i);
     }
 }

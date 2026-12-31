@@ -194,4 +194,7 @@ parser-next_colon = record {
     loop-rest = λ now. (now.skipped + length now.rest.now ≡ length now.input.now) ×
         (now.skipped + first now.rest.now 58 0 ≡ first now.input.now 58 0);
     loop-rest-measure = λ now. length now.rest;
+    loop-rest-2 = λ now. (now.skipped + length now.rest.now ≡ length now.input.now) ×
+        (now.skipped + first now.rest.now 58 0 ≡ first now.input.now 58 0);
+    loop-rest-2-measure = λ now. length now.rest;
 }
