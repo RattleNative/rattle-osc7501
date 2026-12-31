@@ -90,7 +90,7 @@ if __name__ == "__main__":
     reject("src/decode.rt", "body_ref(body, end, direction)?, end",
            "body_ref(body, end, direction)?, Terminator::Bel", "`decode-decode_ref` has goals")
     reject("src/decode.rt", "id: own(r.id)", "id: own(r.app)",
-           "`decode-impl-MessageRef-into_owned` has goals")
+           "`decode-impl-MessageRef-a-into_owned` has goals")
     reject("src/decode.rt", "body.len() > end", "body.len() >= end",
            "`decode-body_ref` has goals")
     reject("src/decode.rt", "decode_body(body, end, direction)?, end", "decode_body(body, end, direction)?, Terminator::St",
