@@ -1,6 +1,6 @@
 //! Measure public API calls without terminal I/O or process startup.
 use osc7501::{
-    Direction, Message, Output, Report, Scanner, State, Store, Terminator, decode, encode,
+    Direction, Message, MessageRef, Output, Report, Scanner, State, Store, Terminator, decode, decode_ref, encode,
 };
 use std::time::Instant;
 
@@ -50,8 +50,8 @@ fn main() {
         .parse()
         .unwrap();
     assert!(rounds > 0);
-    if let Some(mode) = std::env::args().nth(2) {
-        assert_eq!(mode, "--decode");
+    let mode = std::env::args().nth(2);
+    if mode.as_deref() == Some("--decode") {
         return decode_cases(rounds);
     }
     let mut r = Report::new(State::Working);
@@ -60,6 +60,20 @@ fn main() {
     r.msg = Some("Running tests".to_string());
     let msg = Message::Report(r);
     let frame = encode(&msg, Terminator::St).unwrap();
+    if let Some(mode) = mode {
+        assert_eq!(mode, "--borrowed");
+        assert_eq!(frame.len(), 73);
+        let (view, end) = decode_ref(&frame, Direction::ToTerminal).unwrap();
+        assert_eq!((view.into_owned(), end), (msg, Terminator::St));
+        println!("workload\toperations\tns/op\tchecksum");
+        measure("decode_ref", rounds, |_| {
+            let (MessageRef::Report(r), _) = decode_ref(&frame, Direction::ToTerminal).unwrap() else {
+                panic!()
+            };
+            r.progress.unwrap() as usize
+        });
+        return;
+    }
     let mut mixed = b"command output\r\n".to_vec();
     mixed.extend_from_slice(&frame);
     mixed.extend_from_slice(b"waiting\r\n");
