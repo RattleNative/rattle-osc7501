@@ -115,7 +115,7 @@ bench/run.sh 100000
 bench/borrowed/run.sh 100000
 ```
 
-The test suite includes all 185 [termstate vectors](tests/fixtures/README.md), generated text and store cases, and 10,000 deterministic stream mutations in both directions. LLVM measures the Rust compatibility build, which uses scalar equivalents of the native SIMD routines. Native Rattle verification runs separately.
+The test suite includes all 185 [termstate vectors](tests/fixtures/README.md), generated text and store cases, and 10,000 deterministic stream mutations in both directions. LLVM measures the Rust compatibility build, which uses scalar equivalents of the native SIMD routines. Native Rattle verification runs separately on x86-64 Linux. The [ARM64 job](.github/workflows/coverage.yml) exercises the SIMD source using nightly Rust and uploads benchmark samples.
 
 ## Compatibility before 1.0
 
