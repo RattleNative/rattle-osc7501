@@ -87,7 +87,7 @@ def mutations():
     reject("src/parser.rt", "b == sep", "b != sep", "`parser-first` has goals")
     reject("src/parser.rt", "k.len() > 16 {\n", "k.len() > 17 {\n", "`parser-field` has goals")
     reject("src/parser.rt", "raw.msg = v", "raw.title = v", "`parser-apply` has goals")
-    reject("src/parser.rt", "apply(&mut raw, rest)?;", "", "`parser-collect` has goals")
+    reject("src/parser.rt", "apply(&mut raw, pair, key_width)?;", "", "`parser-collect` has goals")
     reject("src/text.rt", "b <= 159", "b < 159", "`text-single_line` has goals")
     reject("src/text.rt", "Err(_) => None", "Err(_) => Some(String::new())",
            "`text-utf8` has goals")

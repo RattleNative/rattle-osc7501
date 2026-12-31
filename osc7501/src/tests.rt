@@ -974,3 +974,31 @@ fn first_delimiter_in_each_lane()
         }
     }
 }
+
+#[test]
+#[partial]
+fn equals_search_is_bounded_by_the_current_pair()
+{
+    use crate::parser::collect;
+    for n in 0..=33 {
+        let mut body = vec![b'x'; n];
+        body.extend_from_slice(b"::state=working:msg=YQ==:progress=8");
+        let fields = collect(&body).unwrap();
+        assert_eq!(fields.state, b"working");
+        assert_eq!(fields.msg, b"YQ==");
+        assert_eq!(fields.progress, b"8");
+
+        let mut spaced = b"state".to_vec();
+        spaced.resize(n + 5, b' ');
+        spaced.extend_from_slice(b"=done:app=cli");
+        assert_eq!(collect(&spaced).unwrap().state, b"done");
+
+        let mut unknown = vec![b'x'; n];
+        unknown.extend_from_slice(b"=a:state=idle");
+        if n > 16 {
+            assert!(matches!(collect(&unknown), Err(Error::Limit)));
+        } else {
+            assert_eq!(collect(&unknown).unwrap().state, b"idle");
+        }
+    }
+}

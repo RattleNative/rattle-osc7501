@@ -122,10 +122,14 @@ fn is_key(k: &[u8], name: &[u8]) -> bool
     k == name
 }
 
-fn apply<'a>(raw: &mut Raw<'a>, pair: &'a [u8]) -> Result<(), Error>
+fn apply<'a>(raw: &mut Raw<'a>, pair: &'a [u8], key_width: usize) -> Result<(), Error>
+    requires { key_width ≡ specs.first pair.now 61 0 }
+    requires bound { key_width ≤ length pair.now }
     ensures { elim result [ Err e ↦ Err e | Ok _ ↦ Ok (specs.view raw.new) ] ≡ specs.apply (specs.view raw.old) pair.now }
 {
-    let (k, Some(v)) = split(pair, b'=') else { return Ok(()); };
+    let (k, tail) = pair.split_at(key_width);
+    if tail.is_empty() { return Ok(()); }
+    let v = tail.split_at(1).1;
     let k = trim(k);
     if k.len() > 16 { return Err(Error::Limit); }
     let v = trim(v);
@@ -197,18 +201,39 @@ fn next_colon(input: &[u8]) -> usize
     skipped + first(rest, b':')
 }
 
+// Both comparisons use the same first vector. The equals sign may lie
+// beyond this pair, or beyond the first sixteen bytes of a padded key.
+#[inline(always)]
+fn offsets(input: &[u8]) -> (usize, usize)
+    ensures { result.0 ≡ specs.first input.now 58 0 }
+    ensures bound { (result.0 ≤ length input.now) × (result.1 ≤ result.0) }
+    ensures key { result.1 ≡ specs.first (take result.0 input.now) 61 0 }
+{
+    if input.len() >= 16 {
+        let colon = crate::lanes::find(input, b':');
+        let equal = crate::lanes::find(input, b'=');
+        let end = if colon < 16 { colon } else { 16 + next_colon(input.split_at(16).1) };
+        if equal < 16 { return (end, equal.min(end)); }
+        return (end, first(input.split_at(end).0, b'='));
+    }
+    let end = first(input, b':');
+    (end, first(input.split_at(end).0, b'='))
+}
+
 pub(crate) fn collect(body: &[u8]) -> Result<Raw<'_>, Error>
     ensures { elim result [ Err e ↦ Err e | Ok r ↦ Ok (specs.view r) ] ≡ specs.collect body.now }
 {
     let mut raw = Raw { state: b"", id: b"", kind: b"", progress: b"", app: b"", title: b"", msg: b"" };
     let mut rest = body;
     while !rest.is_empty() {
-        let width = next_colon(rest);
+        let (width, key_width) = offsets(rest);
         let (pair, tail) = rest.split_at(width);
-        if tail.is_empty() { break; }
-        apply(&mut raw, pair)?;
+        if tail.is_empty() {
+            apply(&mut raw, rest, key_width)?;
+            return Ok(raw);
+        }
+        apply(&mut raw, pair, key_width)?;
         rest = tail.split_at(1).1;
     }
-    apply(&mut raw, rest)?;
     Ok(raw)
 }

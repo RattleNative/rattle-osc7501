@@ -15,6 +15,7 @@ pub mod StoreOrder
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.osc7501.crate.needs use parser-collect-returns-then-is_empty-goal
 from RattleGenerated.Prelude use Bool, ltb, cond, ◌≤◌
 from Rattle.core.specs.Numbers.Simd use leading_unset, any
 from native.List use length-take_of_le, replicate
@@ -114,7 +115,14 @@ pub head16 : (sep : ℕ) (xs : List ℕ) → 16 ≤ length xs → s.first xs sep
     cond (ltb (s.first (take 16 xs) sep 0) 16) (s.first (take 16 xs) sep 0) (16 + s.first (drop 16 xs) sep 0)
 head16 sep xs h = grind (first_chunk sep (take 16 xs) (drop 16 xs), take-append-drop 16 xs, length-take_of_le 16 xs h)
 
-pub ruleset default_tactic = (auto, packed_join, check, partition, extend_prefix, first_block, correct, drop-take, take-take, map-take, map-drop, skip_block, next_pair, missing, tags_len, tags_append, tags_take, tags_drop, same_bytes, drop_of_length-le, drop-append_of_le, drop-drop, drop-set_of_lt, length-drop, different_last, same_path, no_marker, normalize_append, octets_append, length-append, test_in, rejected_utf8, append-nil, append_assoc, strip_pad, strip_symbol, trim_space, trim_keep)
+-- An equals sign found after the colon belongs to a later field.
+pub key_bound : (n : ℕ) (xs : List ℕ) → s.first (take n xs) 61 0 ≡
+    cond (ltb (s.first xs 61 0) n) (s.first xs 61 0) n
+key_bound zero xs = grind
+key_bound (suc n) [] = grind
+key_bound (suc n) (x ∷ xs) = grind (key_bound n xs, first_plus 61 xs 0, first_plus 61 (take n xs) 0)
+
+pub ruleset default_tactic = (auto, take_of_length-le, key_bound, packed_join, check, partition, extend_prefix, first_block, correct, drop-take, take-take, map-take, map-drop, skip_block, next_pair, missing, tags_len, tags_append, tags_take, tags_drop, same_bytes, drop_of_length-le, drop-append_of_le, drop-drop, drop-set_of_lt, length-drop, different_last, same_path, no_marker, normalize_append, octets_append, length-append, test_in, rejected_utf8, append-nil, append_assoc, strip_pad, strip_symbol, trim_space, trim_keep)
 
 pub lanes-pack-returns {𝓁} : lanes-pack-returns-goal {𝓁}
 lanes-pack-returns known i below =
@@ -143,3 +151,7 @@ pub lanes-find-returns-clause-step {𝓁} : lanes-find-returns-clause-step-goal 
 lanes-find-returns-clause-step known =
     let xs = take 16 known.args.input.now in
     grind (first_hits known.args.sep xs, absent_hits known.args.sep xs, length-take_of_le 16 known.args.input.now, head16 known.args.sep known.args.input.now)
+
+pub parser-collect-returns-then-is_empty {𝓁} : parser-collect-returns-then-is_empty-goal {𝓁}
+parser-collect-returns-then-is_empty known =
+    grind (next_pair known.loop-rest.rest.now (s.view known.loop-rest.raw))
