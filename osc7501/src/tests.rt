@@ -962,6 +962,14 @@ fn packed_lanes_match_scalar_quartets()
 
 #[test]
 #[partial]
+fn compact_reverses_each_triple_and_discards_high_bytes()
+{
+    let words = [0, 1, 2, 255, 3, 4, 5, 254, 6, 7, 8, 253, 9, 10, 11, 252];
+    assert_eq!(crate::lanes::compact(&words), [2, 1, 0, 5, 4, 3, 8, 7, 6, 11, 10, 9]);
+}
+
+#[test]
+#[partial]
 fn first_delimiter_in_each_lane()
 {
     for sep in [b':', b'=', 0, 255] {
