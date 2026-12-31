@@ -122,5 +122,17 @@ fn check_borrowed() {
         Ok((m.into_owned(), end)),
         decode(frame, Direction::ToTerminal)
     );
+    // Both decoded buffers should move intact when the view becomes owned.
+    let frame = b"\x1b]7501;state=working:title=VGl0bGU=:msg=TWVzc2FnZQ==\x07";
+    CALLS.store(0, Relaxed);
+    let (view, _) = decode_ref(frame, Direction::ToTerminal).unwrap();
+    let MessageRef::Report(r) = &view else { panic!() };
+    let title = r.title.as_ref().unwrap().as_ptr();
+    let msg = r.msg.as_ref().unwrap().as_ptr();
+    assert_eq!(CALLS.load(Relaxed), 2);
+    let Message::Report(owned) = view.into_owned() else { panic!() };
+    assert_eq!(CALLS.load(Relaxed), 2);
+    assert_eq!(owned.title.as_ref().unwrap().as_ptr(), title);
+    assert_eq!(owned.msg.as_ref().unwrap().as_ptr(), msg);
     println!("Borrowed decode passed {cases} comparisons and allocation budgets");
 }
