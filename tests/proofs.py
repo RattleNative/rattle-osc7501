@@ -87,6 +87,9 @@ def mutations():
     reject("src/parser.rt", "b == sep", "b != sep", "`parser-first` has goals")
     reject("src/parser.rt", "k.len() > 16 {\n", "k.len() > 17 {\n", "`parser-field` has goals")
     reject("src/parser.rt", "raw.msg = v", "raw.title = v", "`parser-apply` has goals")
+    reject("src/parser.rt", "equal.min(end)", "equal", "`parser-offsets` has goals")
+    reject("src/parser.rt", "lanes::find(input, b'=')", "lanes::find(input, b':')",
+           "`parser-offsets` has goals")
     reject("src/parser.rt", "apply(&mut raw, pair, key_width)?;", "", "`parser-collect` has goals")
     reject("src/text.rt", "b <= 159", "b < 159", "`text-single_line` has goals")
     reject("src/text.rt", "Err(_) => None", "Err(_) => Some(String::new())",
@@ -157,6 +160,8 @@ def mutations():
            "`lanes-valid` has goals")
     reject("src/lanes.rt", "2, 1, 0, 6, 5, 4", "1, 2, 0, 6, 5, 4",
            "`lanes-compact` has goals")
+    reject("src/base64.rt", "Some([a, b].to_vec())", "Some([b, a].to_vec())",
+           "`base64-small` has goals")
     reject("src/base64.rt", "if !crate::lanes::valid", "if crate::lanes::valid",
            "`base64-block` has goals")
     reject("specs/Packing.antt", "u32.shl x 24) 6", "u32.shl x 24) 7",
