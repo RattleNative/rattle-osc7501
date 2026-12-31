@@ -98,6 +98,7 @@ jobs:
           bench/run.sh 1000
           bench/run.sh 1000 --decode
           bench/borrowed/run.sh 1000
+          bench/simd/run.sh 1000
       - uses: actions/upload-artifact@v6
         if: matrix.suite == 'verify' || matrix.suite == 'rebuild'
         with:
