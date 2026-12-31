@@ -15,6 +15,8 @@ jobs:
       - uses: actions/checkout@v6
       - name: Compare public declarations with v0.12.0
         run: tests/api/check.sh
+      - name: Check decoder stage benchmarks
+        run: bench/stages.sh 1000
       - name: Run the compatibility build with the matching LLVM tools
         run: |
           rustup component add llvm-tools-preview
