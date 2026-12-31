@@ -1,5 +1,5 @@
 from Prim.Native.Nat use zero, suc
-from RattleGenerated.Prelude use ℕ, List, false, ◌≡◌, ◌∷◌, take, eqb, [], refl, ◌++◌, length
+from RattleGenerated.Prelude use ℕ, List, true, false, ◌≡◌, ◌∷◌, take, eqb, [], refl, ◌++◌, length
 use Rattle.osc7501.specs as s
 use Rattle.osc7501.specs.Tokens as tok
 from native.List use length-append, drop_of_length-le, drop-append_of_le, drop-drop, drop-set_of_lt, length-drop
@@ -34,4 +34,10 @@ different_last [] (y ∷ ys) a b l h = grind
 different_last (x ∷ xs) [] a b l h = grind
 different_last (x ∷ xs) (y ∷ ys) a b l h = grind (different_last xs ys a b (grind) h)
 
-pub ruleset default_tactic = (auto, drop_of_length-le, drop-append_of_le, drop-drop, drop-set_of_lt, length-drop, different_last, same_path, no_marker, normalize_append, octets_append, length-append, test_in, rejected_utf8, append-nil, append_assoc, strip_pad, strip_symbol, trim_space, trim_keep)
+pub same_bytes : (x y : List ℕ) → tok.same x y ≡ true → x ≡ y
+same_bytes [] [] h = refl
+same_bytes [] (b ∷ bs) h = grind
+same_bytes (a ∷ aa) [] h = grind
+same_bytes (a ∷ aa) (b ∷ bs) h = grind (same_bytes aa bs (grind))
+
+pub ruleset default_tactic = (auto, same_bytes, drop_of_length-le, drop-append_of_le, drop-drop, drop-set_of_lt, length-drop, different_last, same_path, no_marker, normalize_append, octets_append, length-append, test_in, rejected_utf8, append-nil, append_assoc, strip_pad, strip_symbol, trim_space, trim_keep)

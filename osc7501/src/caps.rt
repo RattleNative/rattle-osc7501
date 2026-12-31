@@ -47,7 +47,7 @@ fn defaults() -> Capabilities
 fn apply(caps: Capabilities, pair: &[u8]) -> Result<Capabilities, Error>
     ensures { result ≡ specs.cap_apply caps pair.now }
 {
-    if let Some((key, val)) = crate::parser::field(pair, false)? {
+    if let Some((key, val)) = crate::parser::field(pair)? {
         if key == b"states" { return Ok(list(caps, true, val)); }
         if key == b"kinds" { return Ok(list(caps, false, val)); }
     }

@@ -61,8 +61,8 @@ pub(crate) fn split(input: &[u8], sep: u8) -> (&[u8], Option<&[u8]>)
     (left, Some(right.split_at(1).1))
 }
 
-pub(crate) fn field(pair: &[u8], is_report: bool) -> Result<Option<(&[u8], &[u8])>, Error>
-    ensures { elim result [ Err e ↦ Err e | Ok p ↦ Ok (elim p [ None ↦ None | Some t ↦ Some (t.0.now, t.1.now) ]) ] ≡ specs.field pair.now is_report }
+pub(crate) fn field(pair: &[u8]) -> Result<Option<(&[u8], &[u8])>, Error>
+    ensures { elim result [ Err e ↦ Err e | Ok p ↦ Ok (elim p [ None ↦ None | Some t ↦ Some (t.0.now, t.1.now) ]) ] ≡ specs.field pair.now false }
 {
     let (k, Some(v)) = split(pair, b'=') else {
         return Ok(None);
@@ -75,15 +75,6 @@ pub(crate) fn field(pair: &[u8], is_report: bool) -> Result<Option<(&[u8], &[u8]
     if k.is_empty() || !key(k) {
         return Ok(None);
     }
-    if is_report {
-        if k == b"id" {
-            if !valid_id(v) { return Err(Error::Id); }
-            return Ok(Some((k, v)));
-        }
-        if k == b"app" && v.len() > 32 { return Err(Error::Limit); }
-        if k == b"title" && v.len() > 256 { return Err(Error::Limit); }
-        if k == b"msg" && v.len() > 2732 { return Err(Error::Limit); }
-    }
     if !value(v) {
         return Ok(None);
     }
@@ -91,7 +82,7 @@ pub(crate) fn field(pair: &[u8], is_report: bool) -> Result<Option<(&[u8], &[u8]
 }
 
 /// Borrow only the last accepted value. Empty and absent have the same
-/// interpretation here because field() rejects explicit empty IDs.
+/// interpretation here because apply() rejects explicit empty IDs.
 #[derive(Clone, Copy)]
 pub(crate) struct Raw<'a> {
     pub state: &'a [u8],
@@ -103,23 +94,52 @@ pub(crate) struct Raw<'a> {
     pub msg: &'a [u8],
 }
 
-fn assign<'a>(raw: &mut Raw<'a>, key: &[u8], val: &'a [u8])
-    ensures { specs.view raw.new ≡ specs.assign (specs.view raw.old) key.now val.now }
+// Equality to a literal proves the entire key is lowercase and nonempty.
+// Unrecognized keys only need the protocol length check.
+fn is_key(k: &[u8], name: &[u8]) -> bool
+    ensures { result ≡ specs.tokens.same k.now name.now }
+    ensures exact { result ≡ true → k.now ≡ name.now }
 {
-    if key == b"state" { raw.state = val; }
-    else if key == b"id" { raw.id = val; }
-    else if key == b"kind" { raw.kind = val; }
-    else if key == b"progress" { raw.progress = val; }
-    else if key == b"app" { raw.app = val; }
-    else if key == b"title" { raw.title = val; }
-    else if key == b"msg" { raw.msg = val; }
+    k == name
 }
 
 fn apply<'a>(raw: &mut Raw<'a>, pair: &'a [u8]) -> Result<(), Error>
     ensures { elim result [ Err e ↦ Err e | Ok _ ↦ Ok (specs.view raw.new) ] ≡ specs.apply (specs.view raw.old) pair.now }
 {
-    if let Some((k, v)) = field(pair, true)? {
-        assign(raw, k, v);
+    let (k, Some(v)) = split(pair, b'=') else { return Ok(()); };
+    let k = trim(k);
+    if k.len() > 16 { return Err(Error::Limit); }
+    let v = trim(v);
+    if is_key(k, b"id") {
+        if !valid_id(v) { return Err(Error::Id); }
+        raw.id = v;
+        return Ok(());
+    }
+    if is_key(k, b"state") {
+        if value(v) { raw.state = v; }
+        return Ok(());
+    }
+    if is_key(k, b"kind") {
+        if value(v) { raw.kind = v; }
+        return Ok(());
+    }
+    if is_key(k, b"progress") {
+        if value(v) { raw.progress = v; }
+        return Ok(());
+    }
+    if is_key(k, b"app") {
+        if v.len() > 32 { return Err(Error::Limit); }
+        if value(v) { raw.app = v; }
+        return Ok(());
+    }
+    if is_key(k, b"title") {
+        if v.len() > 256 { return Err(Error::Limit); }
+        if value(v) { raw.title = v; }
+        return Ok(());
+    }
+    if is_key(k, b"msg") {
+        if v.len() > 2732 { return Err(Error::Limit); }
+        if value(v) { raw.msg = v; }
     }
     Ok(())
 }

@@ -478,20 +478,22 @@ fn first_delimiter_preserves_padding_and_empty_values()
 #[partial]
 fn field_errors_precede_overwrite_and_value_filtering()
 {
-    use crate::parser::field;
-    assert_eq!(field(b" \tmsg = YQ==\t", true), Ok(Some((&b"msg"[..], &b"YQ=="[..]))));
-    assert_eq!(field(b"bad key=ignored", true), Ok(None));
-    assert_eq!(field(b"abcdefghijklmnopQ=!", false), Err(Error::Limit));
-    assert_eq!(field(b"id=!", true), Err(Error::Id));
-    assert_eq!(field(b"id=!", false), Ok(None));
+    use crate::parser::{collect, field};
+    assert_eq!(collect(b" \tmsg = YQ==\t").unwrap().msg, b"YQ==");
+    assert!(collect(b"bad key=ignored").unwrap().state.is_empty());
+    assert_eq!(field(b"bad key=ignored"), Ok(None));
+    assert_eq!(field(b"abcdefghijklmnopQ=!"), Err(Error::Limit));
+    assert!(matches!(collect(b"id=!"), Err(Error::Id)));
+    assert_eq!(field(b"id=!"), Ok(None));
     for (name, limit) in [("app", 32), ("title", 256), ("msg", 2732)] {
         let mut pair = name.as_bytes().to_vec();
         pair.push(b'=');
         pair.resize(pair.len() + limit, b'a');
-        assert!(field(&pair, true).unwrap().is_some());
+        let raw = collect(&pair).unwrap();
+        assert_eq!(raw.app.len() + raw.title.len() + raw.msg.len(), limit);
         pair.push(b'!');
-        assert_eq!(field(&pair, true), Err(Error::Limit));
-        assert_eq!(field(&pair, false), Ok(None));
+        assert!(matches!(collect(&pair), Err(Error::Limit)));
+        assert_eq!(field(&pair), Ok(None));
         let mut body = b"state=clear:".to_vec();
         body.extend_from_slice(&pair);
         body.push(b':');
