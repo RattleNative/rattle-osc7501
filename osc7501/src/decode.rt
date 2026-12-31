@@ -73,6 +73,18 @@ fn finish(raw: crate::parser::Raw<'_>, id: Option<&str>, title: Option<String>, 
     }))
 }
 
+// A report normally starts with a key. Scan for a delimiter only when
+// the first field could be a standalone feature marker.
+fn markers(body: &[u8]) -> (bool, bool)
+    ensures feature { result.0 ≡ specs.tokens.same (specs.trim (specs.split body.now 58).0) [ 63 ] }
+    ensures query { result.1 ≡ specs.tokens.same (specs.trim body.now) [ 63 ] }
+{
+    if let Some((&b, _)) = body.split_first() {
+        if b != b'?' && b != b' ' && b != b'\t' { return (false, false); }
+    }
+    (trim(crate::parser::split(body, b':').0) == b"?", trim(body) == b"?")
+}
+
 /// Parse a body after a VT parser has removed the prefix and terminator.
 pub fn decode_body(body: &[u8], end: Terminator, direction: Direction) -> Result<Message, Error>
     ensures { result ≡ specs.decode_body body.now end direction }
@@ -83,16 +95,7 @@ pub fn decode_body(body: &[u8], end: Terminator, direction: Direction) -> Result
     if !crate::parser::intact(body) {
         return Err(Error::Framing);
     }
-    // Skip the first-field scan when a feature marker is impossible.
-    if let Some((&b, _)) = body.split_first() {
-        if b != b'?' && b != b' ' && b != b'\t' {
-            return match direction {
-                Direction::ToTerminal => report(body),
-                Direction::ToProgram => Err(Error::Framing),
-            };
-        }
-    }
-    let feature = trim(crate::parser::split(body, b':').0) == b"?";
+    let (feature, query) = markers(body);
     match direction {
         Direction::ToProgram => {
             if !feature {
@@ -101,12 +104,8 @@ pub fn decode_body(body: &[u8], end: Terminator, direction: Direction) -> Result
             capabilities(body)
         }
         Direction::ToTerminal => {
-            if trim(body) == b"?" {
-                return Ok(Message::Query);
-            }
-            if feature {
-                return Err(Error::Framing);
-            }
+            if query { return Ok(Message::Query); }
+            if feature { return Err(Error::Framing); }
             report(body)
         }
     }
