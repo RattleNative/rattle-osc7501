@@ -58,10 +58,8 @@ fn equal_path(x: &[u8], y: &[u8]) -> bool
     ensures { result ≡ specs.tokens.same x.now y.now }
 {
     if x.len() != y.len() { return false; }
-    if let Some((&a, _)) = x.split_last() {
-        if let Some((&b, _)) = y.split_last() {
-            if a != b { return false; }
-        }
+    if let (Some((&a, _)), Some((&b, _))) = (x.split_last(), y.split_last()) {
+        if a != b { return false; }
     }
     x == y
 }
