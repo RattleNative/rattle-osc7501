@@ -31,7 +31,8 @@ pub use store::{Event, Store};
 fn allowed(b: u8) -> bool
     ensures { result ≡ specs.allowed b }
 {
-    (b >= b'A' && b <= b'Z') || (b >= b'a' && b <= b'z') ||
+    if b >= b'a' { return b <= b'z'; }
+    (b >= b'A' && b <= b'Z') ||
     (b >= b'0' && b <= b'9') || b == b'_' || b == b'.' || b == b'+' || b == b'-'
 }
 
@@ -56,7 +57,11 @@ fn app_grammar()
         assert_eq!(valid_app(&app), n > 0 && n <= 32);
     }
     for b in 0..=255u8 {
-        assert_eq!(valid_app(&[b]), valid_id(&[b]));
+        let allowed = b.is_ascii_alphanumeric() || b"_.+-".contains(&b);
+        assert_eq!(valid_app(&[b]), allowed);
+        assert_eq!(valid_id(&[b]), allowed);
+        assert_eq!(valid_id(&[b'a', b, b'z']), allowed || b == b'/');
+        assert_eq!(valid_id(&[b'a', b'/', b]), allowed);
     }
 }
 
