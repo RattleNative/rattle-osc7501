@@ -1,6 +1,8 @@
 use std::simd::ToBytes;
 use std::simd::prelude::*;
 
+// Translate directly from ASCII after testing each range. Digits start at
+// 48 and map to 52. Lowercase letters start at 97 and map to 26.
 #[inline(always)]
 pub(crate) fn digits(input: &[u8]) -> [u8; 16]
     requires { 16 ≤ length input.now }
@@ -16,10 +18,10 @@ pub(crate) fn digits(input: &[u8]) -> [u8; 16]
     d = b.simd_eq(u8x16::splat(b'+')).select(u8x16::splat(62), d);
     d = number
         .simd_lt(u8x16::splat(10))
-        .select(number + u8x16::splat(52), d);
+        .select(b + u8x16::splat(4), d);
     d = lower
         .simd_lt(u8x16::splat(26))
-        .select(lower + u8x16::splat(26), d);
+        .select(b - u8x16::splat(71), d);
     d = upper.simd_lt(u8x16::splat(26)).select(upper, d);
     d.to_array()
 }
@@ -39,10 +41,10 @@ pub(crate) fn digits32(input: &[u8]) -> [u8; 32]
     d = b.simd_eq(u8x32::splat(b'+')).select(u8x32::splat(62), d);
     d = number
         .simd_lt(u8x32::splat(10))
-        .select(number + u8x32::splat(52), d);
+        .select(b + u8x32::splat(4), d);
     d = lower
         .simd_lt(u8x32::splat(26))
-        .select(lower + u8x32::splat(26), d);
+        .select(b - u8x32::splat(71), d);
     d = upper.simd_lt(u8x32::splat(26)).select(upper, d);
     d.to_array()
 }
