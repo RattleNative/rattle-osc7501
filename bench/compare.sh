@@ -14,8 +14,4 @@ for suite in bench bench/borrowed; do
 done
 "${BAZEL:-../rattle/rattle/build/bazel}" build --jobs="${BAZEL_JOBS:-6}" \
     "//$tmp/bench" "//$tmp/bench/borrowed" //bench //bench/borrowed >&2
-cpu=$(python3 -c 'import os; print(min(os.sched_getaffinity(0)))')
-echo "Baseline $base"
-echo "Candidate $(git rev-parse HEAD)"
-echo "Logical CPU $cpu"
-taskset -c "$cpu" python3 bench/paired.py "bazel-bin/$tmp/bench" bazel-bin/bench "${@:2}"
+bench/run-paired.sh "$base" "bazel-bin/$tmp/bench" bazel-bin/bench "${@:2}"
