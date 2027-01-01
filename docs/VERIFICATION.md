@@ -351,6 +351,29 @@ two local builds, run `python3 bench/track.py --save before.json` on the
 first build and `python3 bench/track.py --baseline before.json --save after.json`
 after rebuilding the three native executables.
 
+The ARM64 job compares only with the previous successful main push's
+`arm64-rust-timings` artifact. Pass a previous portable run's JSON as the
+first argument to `tests/portable.sh` to repeat the comparison locally
+on a matching host and toolchain.
+
+For a paired comparison on Linux, build `bench/run.sh 1000` and
+`bench/borrowed/run.sh 1000` at each revision. Save both executables
+outside the Bazel output tree before changing revisions. For example,
+after building the first revision, run
+
+```sh
+mkdir -p build/before/borrowed
+cp bazel-bin/bench/bench build/before/
+cp bazel-bin/bench/borrowed/borrowed build/before/borrowed/
+```
+
+After building the second revision, run
+`taskset -c 14 python3 bench/paired.py build/before bazel-bin/bench`
+with an available idle CPU. The [paired runner](../bench/paired.py)
+alternates execution order, checks every operation count and checksum,
+and reports median times and how often the second binary finished
+faster. Ties count as neither faster nor slower. The default is 51 pairs.
+
 ### Experimental SIMD scope
 
 The [separate native executable](../bench/simd/src/main.rs) decodes 160

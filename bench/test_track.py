@@ -1,4 +1,8 @@
+from pathlib import Path
 import unittest
+from unittest.mock import Mock
+
+from paired import paired
 from track import change, parse
 
 
@@ -21,6 +25,21 @@ class Output(unittest.TestCase):
         self.assertEqual(change(before, after), "+25.0%")
         for other in [None, dict(before, operations=20), dict(before, checksum=20)]:
             self.assertEqual(change(after, other), "—")
+
+    def test_alternating_pairs_preserve_build_order_and_checksums(self):
+        def sample(time, checksum=5):
+            return f"workload\toperations\tns/op\tchecksum\ndecode\t1\t{time}\t{checksum}"
+
+        case = ("bench", ["1"], {"decode": None})
+        a, b = Path("old"), Path("new")
+        run = Mock(side_effect=[sample(t) for t in [7, 5, 4, 8, 9, 6]])
+        self.assertEqual(paired(a, b, 3, case, run), {"decode": ([7, 8, 9], [5, 4, 6])})
+        self.assertEqual([c.args[0][0].parent for c in run.call_args_list], [a, b, b, a, a, b])
+        for mismatch in (1, 2, 3):
+            samples = [sample(5)] * 4
+            samples[mismatch] = sample(5, 6)
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                paired(a, b, 2, case, Mock(side_effect=samples))
 
     def test_simd_disagreement(self):
         data = "workload\toperations\tns/op\tchecksum\nscalar\t2\t10\t9\nvector\t2\t5\t8"
