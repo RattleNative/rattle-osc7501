@@ -22,6 +22,10 @@ pub(crate) fn valid(ds: &[u8; 16]) -> bool {
     ds.iter().all(|&d| d < 64)
 }
 
+pub(crate) fn valid32(ds: &[u8; 32]) -> bool {
+    ds.iter().all(|&d| d < 64)
+}
+
 pub(crate) fn pack(ds: &[u8; 16]) -> [u8; 16] {
     pack_words(ds)
 }

@@ -30,7 +30,7 @@ from Rattle.osc7501.crate.needs use base64-recover-block-second-requires-clause-
 from Rattle.osc7501.crate.needs use lanes-pack-returns-goal, lanes-pack32-returns-goal
 use Rattle.osc7501.specs.Packing as pack
 from native.List use get_or-map_same, get_or
-from Rattle.osc7501.specs.Lanes use ascii_mask, printable, printable_parts, check, partition, first_block, wide_block, correct
+from Rattle.osc7501.specs.Lanes use ascii_mask, printable, printable_parts, check, check32, partition, first_block, wide_block, correct
 from native.List use take_of_length-le, map-take, map-drop, drop-take, take-take
 from std.List use append-nil, append_assoc, map
 
@@ -143,7 +143,7 @@ pub ascii_cover : (n : ℕ) (xs : List ℕ) → n ≤ 8 →
 ascii_cover n xs bound left right =
     grind (printable_parts n (take 8 xs), printable_parts n xs, take-take)
 
-pub ruleset default_tactic = (auto, ascii_line, ascii_intact, take_of_length-le, key_bound, packed_join, check, partition, extend_prefix, first_block, wide_block, correct, drop-take, take-take, map-take, map-drop, skip_block, next_pair, missing, tags_len, tags_append, tags_take, tags_drop, same_bytes, drop_of_length-le, drop-append_of_le, drop-drop, drop-set_of_lt, length-drop, different_last, same_path, no_marker, normalize_append, octets_append, length-append, test_in, rejected_utf8, append-nil, append_assoc, strip_pad, strip_symbol, trim_space, trim_keep)
+pub ruleset default_tactic = (auto, ascii_line, ascii_intact, take_of_length-le, key_bound, packed_join, check, check32, partition, extend_prefix, first_block, wide_block, correct, drop-take, take-take, map-take, map-drop, skip_block, next_pair, missing, tags_len, tags_append, tags_take, tags_drop, same_bytes, drop_of_length-le, drop-append_of_le, drop-drop, drop-set_of_lt, length-drop, different_last, same_path, no_marker, normalize_append, octets_append, length-append, test_in, rejected_utf8, append-nil, append_assoc, strip_pad, strip_symbol, trim_space, trim_keep)
 
 pub lanes-pack-returns {𝓁} : lanes-pack-returns-goal {𝓁}
 lanes-pack-returns known i below =

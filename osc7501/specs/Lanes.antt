@@ -61,6 +61,10 @@ pub check : (xs : List ℕ) → length xs ≡ 16 →
     all (zip_with ltb xs (replicate 16 64)) ≡ valid xs
 check xs h = grind (all_digits xs)
 
+pub check32 : (xs : List ℕ) → length xs ≡ 32 →
+    all (zip_with ltb xs (replicate 32 64)) ≡ valid xs
+check32 xs h = grind (all_digits xs)
+
 pub partition : (n : ℕ) (xs : List ℕ) → valid xs ≡ (valid (take n xs) && valid (drop n xs))
 partition zero xs = refl
 partition (suc n) [] = refl

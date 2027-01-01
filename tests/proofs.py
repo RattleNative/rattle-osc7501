@@ -169,8 +169,10 @@ def mutations():
            "`lanes-compact` has goals")
     reject("src/base64.rt", "Some([a, b].to_vec())", "Some([b, a].to_vec())",
            "`base64-small` has goals")
-    reject("src/base64.rt", "if !crate::lanes::valid", "if crate::lanes::valid",
-           "`base64-block` has goals")
+    reject("src/base64.rt", "if !crate::lanes::valid(", "if crate::lanes::valid(",
+           "`base64-recover` has goals")
+    reject("src/base64.rt", "if !crate::lanes::valid32(", "if crate::lanes::valid32(",
+           "`base64-recover` has goals")
     reject("specs/Packing.antt", "u32.shl x 24) 6", "u32.shl x 24) 7",
            "the goal does not follow")
 

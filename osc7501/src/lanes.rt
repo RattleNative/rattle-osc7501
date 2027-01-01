@@ -54,6 +54,13 @@ pub(crate) fn valid(ds: &[u8; 16]) -> bool
     u8x16::from_array(*ds).simd_lt(u8x16::splat(64)).all()
 }
 
+#[inline(always)]
+pub(crate) fn valid32(ds: &[u8; 32]) -> bool
+    ensures { result ≡ specs.lanes.valid ds.now }
+{
+    u8x32::from_array(*ds).simd_lt(u8x32::splat(64)).all()
+}
+
 // Move each byte to the high end of a word before shifting it into place.
 // All shifts and additions are lane-wise, independent of host byte order.
 #[inline(always)]

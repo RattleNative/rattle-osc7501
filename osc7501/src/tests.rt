@@ -928,6 +928,7 @@ fn wide_base64_matches_scalar_digits_and_rejects_invalid_lanes()
         for b in 0..=255u8 {
             input[i] = b;
             let ds = crate::lanes::digits32(&input);
+            assert_eq!(crate::lanes::valid32(&ds), ds.iter().all(|&d| d < 64));
             for j in 0..32 {
                 assert_eq!(ds[j], crate::base64::digit(input[j]));
             }
