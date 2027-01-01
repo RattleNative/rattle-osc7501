@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.osc7501.crate.given use parser-has_colon-given, parser-next_colon-given, records-contains-given, records-tag-given, records-index-given, store-impl-Store-get-given, scan-impl-Scanner-feed-given, encode-states-given, encode-kinds-given, caps-capabilities-given, caps-list-given, text-single_line-given, parser-collect-given, parser-first-given, parser-key-given, parser-long_value-given, parser-value-given, parser-intact-given, wire-trim-given, base64-strip-given, base64-recover-given, base64-append-given, valid_app-given, valid_id-given, percent-given, in_subtree-given, records-locate-given, records-ended-given, records-clear-given, records-resolve-given
+from Rattle.osc7501.crate.given use parser-has_colon-given, parser-next_colon-given, records-contains-given, records-tag-given, records-index-given, store-impl-Store-get-given, scan-impl-Scanner-feed-given, encode-states-given, encode-kinds-given, caps-capabilities-given, caps-list-given, text-single_line-given, parser-collect-given, parser-first-given, parser-key-given, parser-long_value-given, parser-value-given, parser-intact-given, wire-trim_slow-given, base64-strip-given, base64-recover-given, base64-append-given, valid_app-given, valid_id-given, percent-given, in_subtree-given, records-locate-given, records-ended-given, records-clear-given, records-resolve-given
 from Rattle.osc7501.specs use Field, active, lookup, pending, feed, words, cap_pairs, reply, cap_words, cap_list, line, scan_pairs, collect, view, first, left_trim, intact, value_bytes, lowercase, right_trim, trim, segment, valid_app as app_name, path, valid, decimal, percent as percentage, subtree, matches_path
 from Rattle.osc7501.specs.Tokens use state, kind
 from Rattle.osc7501.specs.Base64 use padded, prefix, recover, strip
@@ -82,8 +82,8 @@ base64-strip = record {
     loop-rest-measure = λ now. length now.rest;
 }
 
-abbrev pub wire-trim {𝓁} : wire-trim-given {𝓁, _}
-wire-trim = record {
+abbrev pub wire-trim_slow {𝓁} : wire-trim_slow-given {𝓁, _}
+wire-trim_slow = record {
     loop-left = λ now. left_trim now.left.now ≡ left_trim now.input.now;
     loop-left-measure = λ now. length now.left;
     loop-right = λ now. right_trim now.right.now ≡ trim now.input.now;

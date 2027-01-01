@@ -1145,3 +1145,26 @@ fn printable_windows_cover_controls_and_unicode_boundaries()
         }
     }
 }
+
+#[test]
+#[partial]
+fn trim_only_removes_horizontal_whitespace_at_edges()
+{
+    use crate::wire::trim;
+    assert_eq!(trim(b""), b"");
+    assert_eq!(trim(b" \t \t"), b"");
+    for b in 0..=255u8 {
+        let single = [b];
+        let both = [b, b'a', b' ', b'\t', b'z', b];
+        let nested = [b' ', b'\t', b, b'a', b, b'\t', b' '];
+        if b == b' ' || b == b'\t' {
+            assert_eq!(trim(&single), b"");
+            assert_eq!(trim(&both), b"a \tz");
+            assert_eq!(trim(&nested), b"a");
+        } else {
+            assert_eq!(trim(&single), &single);
+            assert_eq!(trim(&both), &both);
+            assert_eq!(trim(&nested), &nested[2..5]);
+        }
+    }
+}

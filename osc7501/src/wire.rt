@@ -80,6 +80,18 @@ fn msg(out: &mut Vec<u8>, r: &Report)
 pub(crate) fn trim(input: &[u8]) -> &[u8]
     ensures { result.now ≡ specs.trim input.now }
 {
+    // Most fields have neither leading nor trailing horizontal whitespace.
+    let Some((&first, _)) = input.split_first() else { return input; };
+    let (&last, _) = input.split_last().unwrap();
+    if (first > b' ') & (last > b' ') { return input; }
+    trim_slow(input)
+}
+
+#[total]
+#[inline(never)]
+fn trim_slow(input: &[u8]) -> &[u8]
+    ensures { result.now ≡ specs.trim input.now }
+{
     let mut left = input;
     while let Some((&b, rest)) = left.split_first() {
         if b != b' ' && b != b'\t' { break; }
