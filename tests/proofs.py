@@ -108,6 +108,8 @@ def mutations():
            "`decode-decode` has goals")
     reject("src/encode.rt", "frame(r, end)", "frame(r, Terminator::Bel)",
            "`encode-encode` has goals")
+    reject("proofs/Lib.antt", "MakeReport (s.new_report st)", "MakeReport (s.new_report Idle)",
+           "state_only")
     reject("proofs/Roundtrip.antt", "Ok (MakeReport r, end))", "Ok (MakeReport r, St))",
            "public_roundtrip r end h")
     reject("src/wire.rt", "first > b' '", "first >= b' '", "`wire-trim` has goals")
