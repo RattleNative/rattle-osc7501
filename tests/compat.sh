@@ -55,10 +55,10 @@ pub(crate) fn compact(words: &[u8; 16]) -> [u8; 12] {
     std::array::from_fn(|i| words[4 * (i / 3) + 2 - i % 3])
 }
 
-pub(crate) fn compact32(first: &[u8; 16], second: &[u8; 16]) -> [u8; 24] {
+pub(crate) fn compact32(first: &[u8], second: &[u8]) -> [u8; 24] {
     let mut bytes = [0; 24];
-    bytes[..12].copy_from_slice(&compact(first));
-    bytes[12..].copy_from_slice(&compact(second));
+    bytes[..12].copy_from_slice(&compact(first.try_into().unwrap()));
+    bytes[12..].copy_from_slice(&compact(second.try_into().unwrap()));
     bytes
 }
 

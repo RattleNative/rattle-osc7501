@@ -135,11 +135,13 @@ pub(crate) fn printable8(input: &[u8]) -> bool
 }
 
 #[inline(always)]
-pub(crate) fn compact32(first: &[u8; 16], second: &[u8; 16]) -> [u8; 24]
+pub(crate) fn compact32(first: &[u8], second: &[u8]) -> [u8; 24]
+    requires { length first.now ≡ 16 }
+    requires width { length second.now ≡ 16 }
     ensures { result ≡ specs.packing.compact first.now ++ specs.packing.compact second.now }
 {
     let shuffled = simd_swizzle!(
-        u8x16::from_array(*first), u8x16::from_array(*second),
+        u8x16::from_slice(first), u8x16::from_slice(second),
         [2, 1, 0, 6, 5, 4, 10, 9, 8, 14, 13, 12,
          18, 17, 16, 22, 21, 20, 26, 25, 24, 30, 29, 28, 0, 0, 0, 0, 0, 0, 0, 0]
     ).to_array();

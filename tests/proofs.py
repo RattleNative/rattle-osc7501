@@ -157,9 +157,9 @@ def mutations():
     reject("src/encode.rt", r'b"\x1b[c"', r'b"\x1b[d"',
            "`encode-feature_probe` has goals")
     reject("src/lanes.rt", "u8x32::splat(4)", "u8x32::splat(3)", "`lanes-digits32` has goals")
-    reject("src/base64.rt", "p.copy_from_slice(low)", "p.copy_from_slice(high)",
+    reject("src/base64.rt", "check_block(rest, lo, low)", "check_block(rest, lo, high)",
            "`base64-recover` has goals")
-    reject("src/base64.rt", "compact32(&p, &q)", "compact32(&p, &p)",
+    reject("src/base64.rt", "compact32(low, high)", "compact32(low, low)",
            "`base64-recover` has goals")
     reject("src/parser.rt", "key.min(end)", "key", "`parser-offsets` has goals")
     reject("src/lanes.rt", "u8x16::splat(4)", "u8x16::splat(3)", "`lanes-digits` has goals")

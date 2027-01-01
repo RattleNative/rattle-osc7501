@@ -185,11 +185,13 @@ fn check_quartet(input: &[u8], _ds: &[u8], _packet: &[u8])
 }
 
 #[inline(always)]
-fn check_block(input: &[u8], ds: [u8; 16], packed: [u8; 16])
+fn check_block(input: &[u8], ds: &[u8], packed: &[u8])
     requires { 16 ≤ length input.now }
-    requires packed { (i : ℕ) → i < 4 → take 4 (drop (4 * i) packed) ≡ specs.packing.bytes (take 4 (drop (4 * i) ds)) }
-    requires lanes { ds ≡ specs.lanes.digits (take 16 input.now) }
-    ensures { specs.base64.recover input.now ≡ cond (specs.lanes.valid ds) (specs.base64.prefix (specs.packing.compact packed) (specs.base64.recover (drop 16 input.now))) None }
+    requires packed_width { length packed.now ≡ 16 }
+    requires width { length ds.now ≡ 16 }
+    requires packed { (i : ℕ) → i < 4 → take 4 (drop (4 * i) packed.now) ≡ specs.packing.bytes (take 4 (drop (4 * i) ds.now)) }
+    requires lanes { ds.now ≡ specs.lanes.digits (take 16 input.now) }
+    ensures { specs.base64.recover input.now ≡ cond (specs.lanes.valid ds.now) (specs.base64.prefix (specs.packing.compact packed.now) (specs.base64.recover (drop 16 input.now))) None }
 {
     let (p0, words) = packed.split_at(4);
     let (p1, words) = words.split_at(4);
@@ -247,27 +249,19 @@ pub(crate) fn recover(input: &[u8], size: usize) -> Option<Vec<u8>>
     while rest.len() >= 32 {
         let wide = crate::lanes::digits32(rest);
         let (lo, hi) = wide.split_at(16);
-        let mut a = [0; 16];
-        let mut b = [0; 16];
-        a.copy_from_slice(lo);
-        b.copy_from_slice(hi);
         let packed = crate::lanes::pack32(&wide);
         let (low, high) = packed.split_at(16);
-        let mut p = [0; 16];
-        let mut q = [0; 16];
-        p.copy_from_slice(low);
-        q.copy_from_slice(high);
-        check_block(rest, a, p);
+        check_block(rest, lo, low);
         let next = rest.split_at(16).1;
-        check_block(next, b, q);
+        check_block(next, hi, high);
         if !crate::lanes::valid32(&wide) { return None; }
-        extend(&mut out, &crate::lanes::compact32(&p, &q));
+        extend(&mut out, &crate::lanes::compact32(low, high));
         rest = next.split_at(16).1;
     }
     while rest.len() >= 16 {
         let ds = crate::lanes::digits(rest);
         let packed = crate::lanes::pack(&ds);
-        check_block(rest, ds, packed);
+        check_block(rest, &ds, &packed);
         if !crate::lanes::valid(&ds) { return None; }
         extend(&mut out, &crate::lanes::compact(&packed));
         rest = rest.split_at(16).1;
