@@ -1064,3 +1064,24 @@ fn collect(body: &[u8]) -> Result<crate::parser::Raw<'_>, Error>
     crate::parser::collect(body, &mut raw)?;
     Ok(raw)
 }
+
+#[test]
+#[partial]
+fn borrowed_report_keeps_ascii_paths_and_checks_utf8_text()
+{
+    use crate::decode::{decode_ref, MessageRef};
+    let frame = b"\x1b]7501;state=done:id=Build/Job-2:app=CLI:msg=4pyT\x1b\\";
+    let (MessageRef::Report(report), end) = decode_ref(frame, Direction::ToTerminal).unwrap()
+        else { panic!() };
+    assert_eq!(end, Terminator::St);
+    assert_eq!(report.id, Some("Build/Job-2"));
+    assert_eq!(report.app, Some("CLI"));
+    assert_eq!(report.msg.as_deref(), Some("✓"));
+    for (frame, error) in [
+        (&b"\x1b]7501;state=done:id=\xff:msg=/w==\x07"[..], Error::Id),
+        (&b"\x1b]7501;state=done:id=ok:msg=/w==\x07"[..], Error::Message),
+        (&b"\x1b]7501;state=clear:title=/w==\x07"[..], Error::Title),
+    ] {
+        assert_eq!(decode_ref(frame, Direction::ToTerminal), Err(error));
+    }
+}

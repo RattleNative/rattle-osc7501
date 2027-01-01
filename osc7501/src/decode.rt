@@ -63,6 +63,7 @@ fn decoded(s: &[u8], limit: usize, error: Error) -> Result<Option<String>, Error
     Ok(Some(text::decode(s, limit).ok_or(error)?))
 }
 
+#[inline(always)]
 fn report(body: &[u8]) -> Result<MessageRef<'_>, Error>
     ensures { specs.owned_result result ≡ specs.decode_report body.now }
 {
@@ -177,6 +178,7 @@ pub fn decode(frame: &[u8], direction: Direction) -> Result<(Message, Terminator
 }
 
 /// Decode one complete frame, borrowing ID and app until the input is released.
+#[inline(always)]
 pub fn decode_ref(frame: &[u8], direction: Direction) -> Result<(MessageRef<'_>, Terminator), Error>
     ensures { elim result [ Err e ↦ Err e | Ok p ↦ Ok (specs.owned p.0, p.1) ] ≡ specs.decode frame.now direction }
 {
