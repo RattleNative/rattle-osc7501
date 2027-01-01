@@ -1092,3 +1092,37 @@ fn borrowed_report_keeps_ascii_paths_and_checks_utf8_text()
         assert_eq!(decode_ref(frame, Direction::ToTerminal), Err(error));
     }
 }
+
+#[test]
+#[partial]
+fn printable_windows_cover_controls_and_unicode_boundaries()
+{
+    for pos in 0..8 {
+        let mut bytes = [b' '; 8];
+        for b in 0..=255u8 {
+            bytes[pos] = b;
+            assert_eq!(crate::lanes::printable8(&bytes), b >= 32 && b < 127);
+        }
+    }
+    for len in 7..=17 {
+        let mut bytes = vec![b'~'; len];
+        for pos in 0..len {
+            for c in [0, 31, 32, 126, 127] {
+                bytes[pos] = c;
+                let text = std::str::from_utf8(&bytes).unwrap();
+                assert_eq!(crate::text::single_line(text), c == 32 || c == 126);
+            }
+            bytes[pos] = b'~';
+        }
+        for pos in 0..len - 1 {
+            bytes[pos] = 194;
+            for c in [128, 159, 160, 191] {
+                bytes[pos + 1] = c;
+                let text = std::str::from_utf8(&bytes).unwrap();
+                assert_eq!(crate::text::single_line(text), c >= 160);
+            }
+            bytes[pos] = b'~';
+            bytes[pos + 1] = b'~';
+        }
+    }
+}

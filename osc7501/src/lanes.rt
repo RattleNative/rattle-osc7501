@@ -114,3 +114,12 @@ pub(crate) fn compact(words: &[u8; 16]) -> [u8; 12]
     out.copy_from_slice(shuffled.split_at(12).0);
     out
 }
+
+#[inline(always)]
+pub(crate) fn printable8(input: &[u8]) -> bool
+    requires { 8 ≤ length input.now }
+    ensures { result ≡ specs.lanes.printable (take 8 input.now) }
+{
+    let bytes = u8x8::from_slice(input);
+    !bytes.simd_lt(u8x8::splat(32)).any() & bytes.simd_lt(u8x8::splat(127)).all()
+}

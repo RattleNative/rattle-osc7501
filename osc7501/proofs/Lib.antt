@@ -1,7 +1,7 @@
 from Rattle.osc7501.types use model-Report as Row
 from RattleGenerated.Prelude use None, ◌+◌, drop
 from Rattle.osc7501.specs.Store use tags_len, tags_append, tags_take, tags_drop
-from Prim.Native.Nat use zero, suc
+from Prim.Native.Nat use zero, suc, ◌-◌
 from RattleGenerated.Prelude use ℕ, List, true, false, ◌≡◌, ◌∷◌, take, eqb, [], refl, ◌++◌, length
 use Rattle.osc7501.specs as s
 use Rattle.osc7501.specs.Tokens as tok
@@ -21,6 +21,7 @@ from Rattle.core.specs.Numbers.Simd use leading_unset, any
 from native.List use length-take_of_le, replicate
 from std.List use zip_with
 from Rattle.osc7501.crate.needs use lanes-find-returns-goal, lanes-find-returns-clause-step-goal
+from Rattle.osc7501.crate.needs use lanes-printable8-returns-goal, text-single_line-returns-then-printable8-goal
 from Rattle.osc7501.crate.needs use lanes-find8-returns-goal, lanes-find8-returns-clause-step-goal
 from Rattle.osc7501.crate.needs use base64-block-check_quartet-requires-clause-packed-goal
 from Rattle.osc7501.crate.needs use base64-block-check_quartet-2-requires-clause-packed-goal
@@ -29,7 +30,7 @@ from Rattle.osc7501.crate.needs use base64-recover-block-second-requires-clause-
 from Rattle.osc7501.crate.needs use lanes-pack-returns-goal, lanes-pack32-returns-goal
 use Rattle.osc7501.specs.Packing as pack
 from native.List use get_or-map_same, get_or
-from Rattle.osc7501.specs.Lanes use check, partition, first_block, wide_block, correct
+from Rattle.osc7501.specs.Lanes use ascii_mask, printable, printable_parts, check, partition, first_block, wide_block, correct
 from native.List use take_of_length-le, map-take, map-drop, drop-take, take-take
 from std.List use append-nil, append_assoc, map
 
@@ -129,6 +130,15 @@ key_bound zero xs = grind
 key_bound (suc n) [] = grind
 key_bound (suc n) (x ∷ xs) = grind (key_bound n xs, first_plus 61 xs 0, first_plus 61 (take n xs) 0)
 
+pub ascii_line : (xs : List ℕ) → printable xs ≡ true → s.line false xs ≡ true
+ascii_line [] h = refl
+ascii_line (x ∷ xs) h = grind (ascii_line xs)
+
+pub ascii_cover : (n : ℕ) (xs : List ℕ) → n ≤ 8 →
+    printable (take 8 xs) ≡ true → printable (drop n xs) ≡ true → s.line false xs ≡ true
+ascii_cover n xs bound left right =
+    grind (printable_parts n (take 8 xs), printable_parts n xs, take-take, ascii_line xs)
+
 pub ruleset default_tactic = (auto, take_of_length-le, key_bound, packed_join, check, partition, extend_prefix, first_block, wide_block, correct, drop-take, take-take, map-take, map-drop, skip_block, next_pair, missing, tags_len, tags_append, tags_take, tags_drop, same_bytes, drop_of_length-le, drop-append_of_le, drop-drop, drop-set_of_lt, length-drop, different_last, same_path, no_marker, normalize_append, octets_append, length-append, test_in, rejected_utf8, append-nil, append_assoc, strip_pad, strip_symbol, trim_space, trim_keep)
 
 pub lanes-pack-returns {𝓁} : lanes-pack-returns-goal {𝓁}
@@ -182,3 +192,12 @@ parser-collect-returns-then-is_empty known =
 pub base64-recover-block-second-requires-clause-packed {𝓁} : base64-recover-block-second-requires-clause-packed-goal {𝓁}
 base64-recover-block-second-requires-clause-packed known i below =
     grind (known.pack32-packed.ensures.value (4 + i) (omega only (below)), drop-drop)
+
+pub lanes-printable8-returns {𝓁} : lanes-printable8-returns-goal {𝓁}
+lanes-printable8-returns known =
+    grind (ascii_mask (take 8 known.args.input.now), length-take_of_le 8 known.args.input.now)
+
+pub text-single_line-returns-then-printable8 {𝓁} : text-single_line-returns-then-printable8-goal {𝓁}
+text-single_line-returns-then-printable8 known =
+    let xs = known.args.text.now in
+    grind (ascii_cover (length xs - 8) xs, take_of_length-le, length-drop)

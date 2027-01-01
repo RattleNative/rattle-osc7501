@@ -50,4 +50,7 @@ pub(crate) fn find8(input: &[u8], sep: u8) -> usize {
 pub(crate) fn compact(words: &[u8; 16]) -> [u8; 12] {
     std::array::from_fn(|i| words[4 * (i / 3) + 2 - i % 3])
 }
+pub(crate) fn printable8(input: &[u8]) -> bool {
+    input[..8].iter().all(|&b| (32..127).contains(&b))
+}
 RS
