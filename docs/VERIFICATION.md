@@ -28,7 +28,7 @@ Run `./check.sh` with the compiler and Bazel described in the [native workflow](
 ## How the models connect to the code
 
 - **Base64.** The [byte codec](../osc7501/src/base64.rt) implements `padded`, `strip`, `size`, `recover` and `decode`. Each loop decreases the length of the remaining slice. The [list theorems](../osc7501/specs/Base64.antt) connect those contracts for arbitrary finite byte lists, including both partial tails and insufficient output limits. [Text decoding](../osc7501/src/text.rt) uses the core library’s UTF-8 decision lemmas. The byte loop rejects C0, DEL and the UTF-8 encodings of C1 on valid text.
-- **Native SIMD.** [Classification](../osc7501/specs/Lanes.antt) proves the vector operations agree with the alphabet for all bytes. [Packing](../osc7501/specs/Packing.antt) relates the shifts and additions to four or eight consecutive little-endian words. The [implementation proofs](../osc7501/proofs/Lib.antt) connect each group of four words to twelve output bytes in wire order and check the scalar tail. The text proof shows that two eight-byte windows cover all bytes of a string of length 8–16, and that printable ASCII satisfies the single-line rule. The delimiter proof covers any byte. The parser finds both the colon and equals sign in the first sixteen bytes (eight for inputs of length 8–15) and bounds the key by the current pair, even when the first equals sign belongs to the next field. This covers the [native routines](../osc7501/src/lanes.rt) under the Rattle SIMD contracts. The standalone experiment below has different code.
+- **Native SIMD.** [Classification](../osc7501/specs/Lanes.antt) proves the vector operations agree with the alphabet for all bytes. [Packing](../osc7501/specs/Packing.antt) relates the shifts and additions to four or eight consecutive little-endian words. The [implementation proofs](../osc7501/proofs/Lib.antt) connect four words to twelve output bytes, verify that `compact32` emits all 24 bytes from eight words in wire order and check the scalar tail. The text proof shows that two eight-byte windows cover all bytes of a string of length 8–16, and that printable ASCII satisfies both the framing check (`ascii_intact`) and the single-line rule. The delimiter proof covers any byte. The parser finds both the colon and equals sign in the first sixteen bytes (eight for inputs of length 8–15) and bounds the key by the current pair, even when the first equals sign belongs to the next field. This covers the [native routines](../osc7501/src/lanes.rt) under the Rattle SIMD contracts. The standalone experiment below has different code.
 - **Reports.** The [round-trip proof](../osc7501/proofs/Roundtrip.antt) starts with `Printable`. This requires the existing `admissible` path, app, state, progress and byte limits, UTF-8 for strings and single-line title and message values. `walk_pieces` relates the byte loop to colon splitting. `collect_report` recovers all seven slots, including padded Base64. `report` reconstructs the typed value. `encode_decode` combines the [writer](../osc7501/src/encode.rt) and [decoder](../osc7501/src/decode.rt) specifications and proves that both succeed. The inverse claim that arbitrary accepted input re-encodes byte for byte would be false because decoding accepts noncanonical forms.
 - **Permissive input.** The [decoder specification](../osc7501/specs/Lib.antt) checks the body budget before framing controls and direction. Each field splits at its first equals sign. Length and ID checks precede value filtering. Unknown keys leave the report unchanged after field checks. The last syntactically accepted occurrence wins. The decoder checks title and message before acting on a clear or rejecting an unknown state. Capability lists retain known tokens in order, including duplicates. These contracts capture implementation policy. The pinned conformance vectors independently check examples against the protocol.
 - **Scanner.** `framing::step` handles prefix overlap, cancellation, opaque strings and terminators. `buffer` specifies changes to retained and passthrough bytes. `finish` releases partial prefixes at EOF. Raw events describe individual passthrough bytes or complete bodies with wire lengths and terminators. The [public scanner](../osc7501/src/scan.rt) assembles runs and calls `decode_body`. The `feed` contract preserves the direction and gives the final state and normalized output. `decoded_trace` and `through_eof` in [Events.antt](../osc7501/proofs/Events.antt) relate those outputs to the raw model. Only the grouping of adjacent passthrough bytes can vary.
@@ -526,3 +526,35 @@ across both windows and the adjacent scalar lengths.
 The 1 ns increase for eviction merits tracking. The repeated-field median
 also moved by 1 ns, but fewer than half the pairs were faster. The public
 decoder and borrowed benchmarks are separate whole-program builds.
+
+### Shared ASCII checks and eight-word compaction
+
+The earlier CI comparison measured 43 to 46 ns/op for short reports.
+To investigate, we rebuilt 635948e, dc90df9, 16d69b3, 9474dff and
+65712f1 with the CI compiler (Rattle 3237c1496). In 51 randomized
+rounds pinned to CPU 14 on a Ryzen AI Max+ 395, all five builds had
+a median and both quartiles of 20 ns/op. This did not reproduce the
+slowdown or identify a responsible commit. Sharing the ASCII check
+with the framing parser at 91affbf brought the local median to 18 ns/op.
+
+The following comparison used 51 pairs on the same core with
+`bench/paired.py`. The baseline executables from the pinned compiler
+matched the local Rattle e63b872a8 builds byte for byte. The candidate
+used e63b872a8. Ties count toward the total only.
+
+| Workload | 65712f1 ns/op | 212423a ns/op | Faster pairs | Slower pairs |
+|---|---:|---:|---:|---:|
+| Encode | 49 | 49 | 11/51 | 15/51 |
+| Decode, 73 bytes | 57 | 54 | 51/51 | 0/51 |
+| Decode, short report | 20 | 17 | 50/51 | 0/51 |
+| Decode, repeated fields | 28 | 26 | 48/51 | 1/51 |
+| Decode, 1,920 bytes of text | 358 | 334 | 51/51 | 0/51 |
+| Scan | 204 | 198 | 49/51 | 1/51 |
+| Evict | 41 | 41 | 18/51 | 13/51 |
+| Borrowed benchmark, owned | 67 | 63 | 49/51 | 1/51 |
+| Borrowed benchmark, borrowed | 50 | 46 | 48/51 | 2/51 |
+
+Tests exercise all 256 byte values at field edges and at every
+position for lengths 7 through 17. Negative proof checks include
+skipping a leading space and selecting the wrong half of the packed
+words. The 32-symbol path checks both halves before writing the output.
