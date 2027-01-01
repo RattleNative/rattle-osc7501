@@ -23,7 +23,15 @@ pub(crate) fn valid(ds: &[u8; 16]) -> bool {
 }
 
 pub(crate) fn pack(ds: &[u8; 16]) -> [u8; 16] {
-    let mut result = [0; 16];
+    pack_words(ds)
+}
+
+pub(crate) fn pack32(ds: &[u8; 32]) -> [u8; 32] {
+    pack_words(ds)
+}
+
+fn pack_words<const N: usize>(ds: &[u8; N]) -> [u8; N] {
+    let mut result = [0; N];
     for (src, dst) in ds.chunks_exact(4).zip(result.chunks_exact_mut(4)) {
         let word = src.iter().fold(0u32, |n, &b| n * 64 + b as u32);
         dst.copy_from_slice(&word.to_le_bytes());
