@@ -48,7 +48,7 @@ The [crate root](../osc7501/src/lib.rt) sets `#![total]`. This makes termination
 
 Totality does not guarantee successful allocation, sufficient stack or functional correctness. The store contracts describe returned results. Rattle is a [research preview](https://github.com/anthropics/rattle#security-considerations). The JavaScript adapter and host application fall outside the native proof.
 
-After a successful build, run `python3 tests/proofs.py`. The suite makes 85 separate changes in temporary packages and requires a specific rejection for each. CI splits these checks across three jobs. [Suite tests](../tests/test_proofs.py) check that every case appears exactly once and every replacement site is unique. These include a panic and an infinite loop in the report constructor, changed report defaults, loss of state in a single-field report, corrupted feature query and DA1 bytes, incorrect field keys, a corrupted round-trip conclusion, wrong decoder errors, broken framing, a key extending past its pair, an incorrect equals delimiter, reordered Base64 output, a missed cancellation, a reversed idle policy, a dropped chunk, inverted key and path checks, a policy change that overwrites capacity, missed eviction, an incorrect uniqueness predicate and a skipped replay step. An unrelated compiler or build error fails the test.
+After a successful build, run `python3 tests/proofs.py`. The suite makes 86 separate changes in temporary packages and requires a specific rejection for each. CI splits these checks across three jobs. [Suite tests](../tests/test_proofs.py) check that every case appears exactly once and every replacement site is unique. These include a panic and an infinite loop in the report constructor, changed report defaults, loss of state in a single-field report, corrupted feature query and DA1 bytes, incorrect field keys, a corrupted round-trip conclusion, wrong decoder errors, broken framing, a key extending past its pair, an incorrect equals delimiter, reordered Base64 output, a missed cancellation, a reversed idle policy, a dropped chunk, inverted key and path checks, a policy change that overwrites capacity, missed eviction, an incorrect uniqueness predicate and a skipped replay step. An unrelated compiler or build error fails the test.
 
 ## How far the native proof reaches
 
@@ -562,3 +562,42 @@ Tests exercise all 256 byte values at field edges and at every
 position for lengths 7 through 17. Negative proof checks include
 skipping a leading space and selecting the wrong half of the packed
 words. The 32-symbol path checks both halves before writing the output.
+
+### Field application and single-state reports
+
+On a Ryzen AI Max+ 395, 51 alternating pairs on CPU 14 with Rattle
+`e63b872a8` gave the following medians. The two public decoder suites
+are separate builds. The long report changed by just 1 ns,
+which gives little evidence of a speedup.
+
+| Workload | a2b7256 ns/op | b6bde0d ns/op | Faster pairs | Slower pairs |
+|---|---:|---:|---:|---:|
+| Encode | 50 | 50 | 25/51 | 8/51 |
+| Decode, 73 bytes | 54 | 52 | 45/51 | 4/51 |
+| Decode, short report | 17 | 11 | 51/51 | 0/51 |
+| Decode, repeated fields | 26 | 25 | 46/51 | 1/51 |
+| Decode, 1,920 bytes of text | 334 | 333 | 33/51 | 9/51 |
+| Scan | 199 | 195 | 48/51 | 2/51 |
+| Evict | 41 | 36 | 51/51 | 0/51 |
+| Borrowed benchmark, owned | 63 | 61 | 33/51 | 6/51 |
+| Borrowed benchmark, borrowed | 46 | 43 | 48/51 | 3/51 |
+
+After framing and direction checks, an exact canonical state field
+can bypass collection. The `state_only` lemma in [Lib.antt](../osc7501/proofs/Lib.antt)
+evaluates the existing report specification for all five states.
+The implementation checks the entire body against each literal.
+Whitespace, additional fields, malformed values and clears still use
+the general parser. Tests exercise both terminators, borrowed and owned
+results, the opposite direction and near matches.
+
+The general parser inlines field application and checks lowercase
+letters first in ID and app validation. The wide Base64 loop borrows
+the two halves of each digit and packed vector for the proof, removing
+four temporary arrays. Negative checks substitute the wrong half at
+both the proof and output steps.
+
+Store tags now read at most three trailing bytes. The `tag_tail` lemma
+proves equality to the previous recurrence over the entire ID. Tests
+compare that recurrence for lengths 0 through 128 and exercise collisions.
+A negative proof test truncates the suffix to two bytes. The store still
+checks the full ID when a tag matches.
