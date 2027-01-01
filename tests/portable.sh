@@ -11,7 +11,9 @@ rustc "${flags[@]}" --test --crate-name osc7501 "$out/lib.rs" -o "$out/unit"
 build_suite() {
     local dir=$1
     mkdir -p "$dir/borrowed"
-    rustc "${flags[@]}" --crate-type rlib --crate-name osc7501 "$dir/lib.rs" -o "$dir/libosc7501.rlib"
+    # Keep source paths identical so temporary directory names cannot
+    # change the generated code or data layout between paired builds.
+    (cd "$dir" && rustc "${flags[@]}" --crate-type rlib --crate-name osc7501 lib.rs -o libosc7501.rlib)
     local suite_flags=("${flags[@]}" --extern "osc7501=$dir/libosc7501.rlib")
     rustc "${suite_flags[@]}" bench/src/main.rs -o "$dir/bench"
     rustc "${suite_flags[@]}" bench/borrowed/src/main.rs -o "$dir/borrowed/borrowed"
