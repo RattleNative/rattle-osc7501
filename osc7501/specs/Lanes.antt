@@ -1,8 +1,8 @@
 -- SIMD classification uses unsigned wrapping subtraction on each byte.
 from Prim.Native.Nat use zero, suc
 from std.Path use ap
-from RattleGenerated.Prelude use Bool, true, false, ◌&&◌, ◌≤◌, ℕ, List, ◌∷◌, [], ◌≡◌, ◌%◌, ◌<◌, eqb, ltb, cond, length, refl
-from Rattle.core.specs.Numbers.Simd use all, any, select_lanes, u8, map
+from RattleGenerated.Prelude use Bool, true, ◌&&◌, ◌≤◌, ℕ, List, ◌∷◌, [], ◌≡◌, ◌%◌, ◌<◌, eqb, ltb, cond, length, refl
+from Rattle.core.specs.Numbers.Simd use all, select_lanes, u8, map
 from native.List use drop, replicate, length-take_of_le, take
 from std.List use zip_with
 from Rattle.osc7501.specs.Base64 use digit
@@ -68,7 +68,7 @@ partition (suc n) (x ∷ xs) = grind (partition n xs)
 
 abbrev pub printable : List ℕ → Bool
 printable [] = true
-printable (b ∷ xs) = cond (ltb b 32) false (ltb b 127 && printable xs)
+printable (b ∷ xs) = ltb (u8.sub b 32) 95 && printable xs
 
 pub printable_parts : (n : ℕ) (xs : List ℕ) → printable xs ≡ (printable (take n xs) && printable (drop n xs))
 printable_parts zero xs = refl
@@ -76,8 +76,7 @@ printable_parts (suc n) [] = refl
 printable_parts (suc n) (x ∷ xs) = grind (printable_parts n xs)
 
 pub ascii_mask : (xs : List ℕ) →
-    cond (any (zip_with ltb xs (replicate (length xs) 32))) false
-        (all (zip_with ltb xs (replicate (length xs) 127))) ≡ printable xs
+    all (zip_with ltb (zip_with u8.sub xs (replicate (length xs) 32)) (replicate (length xs) 95)) ≡ printable xs
 unfolding replicate zip_with
 ascii_mask [] = refl
 ascii_mask (x ∷ xs) = grind (ascii_mask xs)
