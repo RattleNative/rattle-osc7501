@@ -758,6 +758,25 @@ fn eviction_and_refresh_preserve_exact_record_order()
 
 #[test]
 #[partial]
+fn short_framing_matches_forbidden_bytes_at_each_position()
+{
+    for len in 7..=17 {
+        let mut body = vec![b' '; len];
+        for pos in 0..len {
+            for b in 0..=255u8 {
+                body[pos] = b;
+                assert_eq!(crate::parser::intact(&body), !matches!(b, 7 | 24 | 26 | 27));
+            }
+            body[pos] = b' ';
+        }
+        body[0] = b'\t';
+        body[len - 1] = 7;
+        assert!(!crate::parser::intact(&body));
+    }
+}
+
+#[test]
+#[partial]
 fn framing_minimum_and_control_fallback()
 {
     use crate::parser::intact;

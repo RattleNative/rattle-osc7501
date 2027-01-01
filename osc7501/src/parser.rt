@@ -46,6 +46,7 @@ pub(crate) fn value(input: &[u8]) -> bool
 pub(crate) fn intact(input: &[u8]) -> bool
     ensures { result ≡ specs.intact input.now }
 {
+    if crate::text::short_ascii(input) { return true; }
     // The minimum reduction can be vectorized. All forbidden bytes are at most ESC.
     let mut low = 255u8;
     for &b in input {
