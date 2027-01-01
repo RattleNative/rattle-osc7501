@@ -440,3 +440,35 @@ For a single Base64 group the decoder validates the symbols and unused
 bits before allocating. The [allocation probe](../tests/allocations.rs)
 checks one allocation for valid messages of one, two and three bytes,
 and zero for invalid `AB==`, `AAB=` and `A_AA` in otherwise valid reports.
+
+### Short fields, in-place collection and 32-symbol classification
+
+The [paired runner](../bench/paired.py) measured 51 pairs on logical CPU 14
+of the same Linux host using Rattle e63b872a8. The baseline used the same
+executables as the preceding comparison's final build. Medians vary between
+sessions, so each row compares the two builds within this run. All checksums
+and operation counts matched.
+
+| Workload | d7be579 ns/op | bc6ae27 ns/op | Faster pairs |
+|---|---:|---:|---:|
+| Encode | 52 | 52 | 4/51 |
+| Decode, 73 bytes | 64 | 62 | 44/51 |
+| Decode, short report | 26 | 19 | 51/51 |
+| Decode, repeated fields | 33 | 29 | 50/51 |
+| Decode, 1,920 bytes of text | 486 | 418 | 50/51 |
+| Scan | 211 | 210 | 27/51 |
+| Evict | 40 | 40 | 11/51 |
+| Borrowed benchmark, owned | 72 | 69 | 47/51 |
+| Borrowed benchmark, borrowed | 58 | 56 | 48/51 |
+
+Eight-lane searches handle inputs of 8–15 bytes. The parser fills empty
+borrowed slots in the caller and returns an error before consuming any
+partial result. In the local x86-64 executable the stack reservation for
+`body_ref` fell from 424 to 312 bytes. This is a compiler observation.
+
+For every 32 symbols the decoder classifies all lanes together, validates
+and packs each half, then appends 24 bytes. The 16-symbol path handles a
+remaining full block before the scalar tail. Tests compare all 256 input
+bytes at each of the 32 positions against the scalar classifier and check
+rejection of invalid symbols in both halves. Negative proof cases change
+the digit offset and duplicate the first half of the decoded payload.
