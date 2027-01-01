@@ -68,6 +68,8 @@ base64-append = record {
 
 abbrev pub base64-recover {𝓁} : base64-recover-given {𝓁, _}
 base64-recover = record {
+    loop-rest-3 = λ now. prefix now.out (recover now.rest.now) ≡ recover now.input.now;
+    loop-rest-3-measure = λ now. length now.rest;
     loop-rest-2 = λ now. prefix now.out (recover now.rest.now) ≡ recover now.input.now;
     loop-rest-2-measure = λ now. length now.rest;
     loop-rest = λ now. prefix now.out (recover now.rest.now) ≡ recover now.input.now;

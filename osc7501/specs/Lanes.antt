@@ -44,6 +44,10 @@ pub first_block : (xs : List ℕ) → 16 ≤ length xs →
     classify 16 (take 16 xs) ≡ digits (take 16 xs)
 first_block xs h = grind (each (take 16 xs), length-take_of_le 16 xs h)
 
+pub wide_block : (xs : List ℕ) → 32 ≤ length xs →
+    classify 32 (take 32 xs) ≡ digits (take 32 xs)
+wide_block xs h = grind (each (take 32 xs), length-take_of_le 32 xs h)
+
 abbrev pub valid : List ℕ → Bool
 valid [] = true
 valid (x ∷ xs) = ltb x 64 && valid xs

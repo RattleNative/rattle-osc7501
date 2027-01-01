@@ -155,7 +155,7 @@ def mutations():
            "`encode-feature_probe` has goals")
     reject("src/encode.rt", r'b"\x1b[c"', r'b"\x1b[d"',
            "`encode-feature_probe` has goals")
-    reject("src/lanes.rt", "splat(52)", "splat(51)", "`lanes-digits` has goals")
+    reject("src/lanes.rt", "u8x16::splat(52)", "u8x16::splat(51)", "`lanes-digits` has goals")
     reject("src/lanes.rt", "simd_lt(u8x16::splat(64))", "simd_lt(u8x16::splat(63))",
            "`lanes-valid` has goals")
     reject("src/lanes.rt", "2, 1, 0, 6, 5, 4", "1, 2, 0, 6, 5, 4",

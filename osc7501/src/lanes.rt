@@ -25,6 +25,29 @@ pub(crate) fn digits(input: &[u8]) -> [u8; 16]
 }
 
 #[inline(always)]
+pub(crate) fn digits32(input: &[u8]) -> [u8; 32]
+    requires { 32 ≤ length input.now }
+    ensures { result ≡ specs.lanes.digits (take 32 input.now) }
+{
+    let b = u8x32::from_slice(input);
+    let upper = b - u8x32::splat(b'A');
+    let lower = b - u8x32::splat(b'a');
+    let number = b - u8x32::splat(b'0');
+    let mut d = b
+        .simd_eq(u8x32::splat(b'/'))
+        .select(u8x32::splat(63), u8x32::splat(64));
+    d = b.simd_eq(u8x32::splat(b'+')).select(u8x32::splat(62), d);
+    d = number
+        .simd_lt(u8x32::splat(10))
+        .select(number + u8x32::splat(52), d);
+    d = lower
+        .simd_lt(u8x32::splat(26))
+        .select(lower + u8x32::splat(26), d);
+    d = upper.simd_lt(u8x32::splat(26)).select(upper, d);
+    d.to_array()
+}
+
+#[inline(always)]
 pub(crate) fn valid(ds: &[u8; 16]) -> bool
     ensures { result ≡ specs.lanes.valid ds.now }
 {

@@ -185,11 +185,11 @@ fn check_quartet(input: &[u8], _ds: &[u8], _packet: &[u8])
 }
 
 #[inline(always)]
-fn block(input: &[u8]) -> Option<[u8; 12]>
+fn block(input: &[u8], ds: [u8; 16]) -> Option<[u8; 12]>
     requires { 16 ≤ length input.now }
+    requires lanes { ds ≡ specs.lanes.digits (take 16 input.now) }
     ensures { specs.base64.recover input.now ≡ elim result [ None ↦ None | Some bytes ↦ specs.base64.prefix bytes (specs.base64.recover (drop 16 input.now)) ] }
 {
-    let ds = crate::lanes::digits(input);
     let packed = crate::lanes::pack(&ds);
     let (p0, words) = packed.split_at(4);
     let (p1, words) = words.split_at(4);
@@ -244,8 +244,27 @@ pub(crate) fn recover(input: &[u8], size: usize) -> Option<Vec<u8>>
     if input.len() <= 4 { return small(input); }
     let mut out = Vec::with_capacity(size);
     let mut rest = input;
+    // Classify 32 symbols together and reuse the same verified packer for
+    // both halves. Append only after both halves have passed validation.
+    while rest.len() >= 32 {
+        let wide = crate::lanes::digits32(rest);
+        let (lo, hi) = wide.split_at(16);
+        let mut a = [0; 16];
+        let mut b = [0; 16];
+        a.copy_from_slice(lo);
+        b.copy_from_slice(hi);
+        let first = block(rest, a)?;
+        let next = rest.split_at(16).1;
+        let second = block(next, b)?;
+        let mut bytes = [0; 24];
+        let (left, right) = bytes.split_at_mut(12);
+        left.copy_from_slice(&first);
+        right.copy_from_slice(&second);
+        extend(&mut out, &bytes);
+        rest = next.split_at(16).1;
+    }
     while rest.len() >= 16 {
-        extend(&mut out, &block(rest)?);
+        extend(&mut out, &block(rest, crate::lanes::digits(rest))?);
         rest = rest.split_at(16).1;
     }
     while let Some((&w, after_w)) = rest.split_first() {
