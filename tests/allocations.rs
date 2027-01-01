@@ -133,6 +133,17 @@ fn check_borrowed() {
         Ok((m.into_owned(), end)),
         decode(frame, Direction::ToTerminal)
     );
+    // After a late field error, the next report must borrow only its own last ID.
+    let bad = b"\x1b]7501;state=done:app=old:id=ok:id=!\x07";
+    CALLS.store(0, Relaxed);
+    assert_eq!(decode_ref(bad, Direction::ToTerminal), Err(Error::Id));
+    let next = b"\x1b]7501;state=working:id=tmp:id=new\x07";
+    let (MessageRef::Report(next_report), _) = decode_ref(next, Direction::ToTerminal).unwrap()
+        else { panic!() };
+    assert_eq!(CALLS.load(Relaxed), 0);
+    assert_eq!(next_report.app, None);
+    assert_eq!(next_report.id, Some("new"));
+    assert_eq!(next_report.id.unwrap().as_ptr(), next[next.len() - 4..].as_ptr());
     // Both decoded buffers should move intact when the view becomes owned.
     let frame = b"\x1b]7501;state=working:title=VGl0bGU=:msg=TWVzc2FnZQ==\x07";
     CALLS.store(0, Relaxed);

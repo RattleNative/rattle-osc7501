@@ -227,20 +227,27 @@ fn offsets(input: &[u8]) -> (usize, usize)
     (end, first(input.split_at(end).0, b'='))
 }
 
-pub(crate) fn collect(body: &[u8]) -> Result<Raw<'_>, Error>
-    ensures { elim result [ Err e ↦ Err e | Ok r ↦ Ok (specs.view r) ] ≡ specs.collect body.now }
+pub(crate) fn empty<'a>() -> Raw<'a>
+    ensures { specs.view result ≡ ([], [], [], [], [], [], []) }
 {
-    let mut raw = Raw { state: b"", id: b"", kind: b"", progress: b"", app: b"", title: b"", msg: b"" };
+    Raw { state: b"", id: b"", kind: b"", progress: b"", app: b"", title: b"", msg: b"" }
+}
+
+// Fill the caller's slots directly. Discard the slots on error.
+pub(crate) fn collect<'a>(body: &'a [u8], raw: &mut Raw<'a>) -> Result<(), Error>
+    requires { specs.view raw.old ≡ ([], [], [], [], [], [], []) }
+    ensures { elim result [ Err e ↦ Err e | Ok _ ↦ Ok (specs.view raw.new) ] ≡ specs.collect body.now }
+{
     let mut rest = body;
     while !rest.is_empty() {
         let (width, key_width) = offsets(rest);
         let (pair, tail) = rest.split_at(width);
         if tail.is_empty() {
-            apply(&mut raw, rest, key_width)?;
-            return Ok(raw);
+            apply(raw, rest, key_width)?;
+            return Ok(());
         }
-        apply(&mut raw, pair, key_width)?;
+        apply(raw, pair, key_width)?;
         rest = tail.split_at(1).1;
     }
-    Ok(raw)
+    Ok(())
 }

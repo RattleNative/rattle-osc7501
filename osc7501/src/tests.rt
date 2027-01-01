@@ -478,7 +478,7 @@ fn first_delimiter_preserves_padding_and_empty_values()
 #[partial]
 fn field_errors_precede_overwrite_and_value_filtering()
 {
-    use crate::parser::{collect, field};
+    use crate::parser::field;
     assert_eq!(collect(b" \tmsg = YQ==\t").unwrap().msg, b"YQ==");
     assert!(collect(b"bad key=ignored").unwrap().state.is_empty());
     assert_eq!(field(b"bad key=ignored"), Ok(None));
@@ -994,7 +994,6 @@ fn first_delimiter_in_each_lane()
 #[partial]
 fn equals_search_is_bounded_by_the_current_pair()
 {
-    use crate::parser::collect;
     for n in 0..=33 {
         let mut body = vec![b'x'; n];
         body.extend_from_slice(b"::state=working:msg=YQ==:progress=8");
@@ -1028,11 +1027,19 @@ fn short_pairs_at_vector_boundaries()
             body[pos] = b':';
             if pos + 5 <= len {
                 body[pos + 1..pos + 5].copy_from_slice(b"app=");
-                assert_eq!(crate::parser::collect(&body).unwrap().app, &body[pos + 5..]);
+                assert_eq!(collect(&body).unwrap().app, &body[pos + 5..]);
             }
         }
         let mut body = vec![b' '; len - 5];
         body.extend_from_slice(b"app=x");
-        assert_eq!(crate::parser::collect(&body).unwrap().app, b"x");
+        assert_eq!(collect(&body).unwrap().app, b"x");
     }
+}
+
+#[partial]
+fn collect(body: &[u8]) -> Result<crate::parser::Raw<'_>, Error>
+{
+    let mut raw = crate::parser::empty();
+    crate::parser::collect(body, &mut raw)?;
+    Ok(raw)
 }

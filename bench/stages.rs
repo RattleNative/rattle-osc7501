@@ -8,7 +8,8 @@ fn main() {
     assert_eq!(frame.len(), 73);
     let (body, end) = wire::unframe(frame).unwrap();
     assert_eq!(end, Terminator::St);
-    let raw = parser::collect(body).unwrap();
+    let mut raw = parser::empty();
+    parser::collect(body, &mut raw).unwrap();
     assert_eq!(raw.id, b"build/test");
     assert_eq!(raw.progress, b"40");
     let payload = b"Running tests";
@@ -40,7 +41,11 @@ fn main() {
     }
     time!("unframe", wire::unframe(black_box(frame)).unwrap());
     time!("intact", parser::intact(black_box(body)));
-    time!("collect", parser::collect(black_box(body)).unwrap());
+    time!("collect", {
+        let mut fields = parser::empty();
+        parser::collect(black_box(body), &mut fields).unwrap();
+        fields
+    });
     time!("id", valid_id(black_box(raw.id)));
     time!("value", parser::value(black_box(raw.msg)));
     time!("one_byte", base64::decode(black_box(b"YQ=="), 2048).unwrap());

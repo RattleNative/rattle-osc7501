@@ -117,7 +117,7 @@ parser-first = record {
 
 abbrev pub parser-collect {𝓁} : parser-collect-given {𝓁, _}
 parser-collect = record {
-    loop-rest = λ now. scan_pairs now.rest.now now.rest.now 0 (view now.raw) ≡ collect now.body.now;
+    loop-rest = λ now. scan_pairs now.rest.now now.rest.now 0 (view now.raw.old) ≡ collect now.body.now;
     loop-rest-measure = λ now. length now.rest;
 }
 
