@@ -2,7 +2,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import Mock
 
-from paired import paired
+from paired import paired, summary
 from track import change, parse
 
 
@@ -40,6 +40,23 @@ class Output(unittest.TestCase):
             samples[mismatch] = sample(5, 6)
             with self.assertRaisesRegex(ValueError, "checksum"):
                 paired(a, b, 2, case, Mock(side_effect=samples))
+
+    def test_regression_requires_size_consistency_and_sample_count(self):
+        baseline = [100] * 20
+        for old, new in [
+            (baseline, [104] * 20),
+            (baseline, [120] * 14 + [100] * 6),
+            ([100] * 19, [120] * 19),
+            (baseline, [80] * 20),
+        ]:
+            self.assertNotIn("REVIEW", summary("case", old, new))
+        with unittest.mock.patch("sys.stderr") as stderr:
+            row = summary("case", baseline, [105] * 15 + [100] * 4 + [99], github=True)
+            self.assertTrue(row.endswith("+5.0%\t1/20\t15/20\tREVIEW"))
+            self.assertIn("::warning", stderr.write.call_args_list[0].args[0])
+        for old, new in [([], []), ([1], [2, 3])]:
+            with self.assertRaises(ValueError):
+                summary("case", old, new)
 
     def test_simd_disagreement(self):
         data = "workload\toperations\tns/op\tchecksum\nscalar\t2\t10\t9\nvector\t2\t5\t8"

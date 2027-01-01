@@ -360,8 +360,12 @@ On a main push or pull request, the native verify job also uploads
 `paired-timings`. It builds the previous main commit or PR base against
 the same benchmark sources and toolchain as the candidate. Both binaries
 run on one logical CPU. For manual main runs the baseline is the first
-parent. Timing changes are informational. A build failure, invalid output
-or mismatched checksum fails verification.
+parent. CI marks a workload `REVIEW` in the artifact and emits a warning
+when the median time increases by at least 5% and the candidate is slower
+in at least 75% of pairs. Ties count toward the total. At least 20 pairs
+are required. These thresholds flag results for investigation and do
+not establish statistical significance. Timing warnings are informational.
+A build failure, invalid output or mismatched checksum fails verification.
 
 Run `bench/compare.sh 635948e` from a clean checkout on Linux to repeat
 this check against a specific revision. The script selects the first CPU
