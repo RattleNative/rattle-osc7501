@@ -30,6 +30,9 @@ jobs:
           sed 's/^/    /' build/bridge-coverage/report.txt >> "$GITHUB_STEP_SUMMARY"
 
   arm64:
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     env:
@@ -41,10 +44,21 @@ jobs:
           test "$(uname -m)" = aarch64
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
           rustc -vV
+      - name: Fetch the last successful ARM64 timings from main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if run=$(gh run list --workflow coverage.yml --branch main --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty') &&
+             [[ -n "$run" ]] &&
+             gh run download "$run" --name arm64-rust-timings --dir build/previous-arm64; then
+            echo 'ARM_BASELINE=build/previous-arm64/timings.json' >> "$GITHUB_ENV"
+          else
+            echo "No prior ARM64 timing artifact available" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Exercise the SIMD source on ARM64 with Rust
         run: |
           set -o pipefail
-          tests/portable.sh | tee build-arm64.log
+          tests/portable.sh "${ARM_BASELINE:-}" | tee build-arm64.log
           echo '## ARM64 Linux, Rust portable SIMD' >> "$GITHUB_STEP_SUMMARY"
           sed -n '/^### Native benchmarks/,$p' build-arm64.log >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v6

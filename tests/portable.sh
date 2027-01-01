@@ -17,4 +17,6 @@ DRIVER="$out/driver" python3 tests/conformance.py
 rustc "${flags[@]}" bench/src/main.rs -o "$out/bench"
 rustc "${flags[@]}" bench/borrowed/src/main.rs -o "$out/borrowed/borrowed"
 rustc "${flags[@]}" bench/simd/src/main.rs -o "$out/simd/simd"
-python3 bench/track.py --bin-dir "$out" --save "$out/timings.json"
+baseline=()
+if [[ -n ${1:-} ]]; then baseline=(--baseline "$1"); fi
+python3 bench/track.py --bin-dir "$out" --save "$out/timings.json" "${baseline[@]}"
