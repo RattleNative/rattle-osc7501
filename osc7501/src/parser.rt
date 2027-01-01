@@ -123,6 +123,7 @@ fn is_key(k: &[u8], name: &[u8]) -> bool
     k == name
 }
 
+#[inline(always)]
 fn apply<'a>(raw: &mut Raw<'a>, pair: &'a [u8], key_width: usize) -> Result<(), Error>
     requires { key_width ≡ specs.first pair.now 61 0 }
     requires bound { key_width ≤ length pair.now }
