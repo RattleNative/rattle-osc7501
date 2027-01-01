@@ -109,6 +109,24 @@ jobs:
           bench/borrowed/run.sh 1000
           bench/simd/run.sh 1000
           python3 bench/test_track.py
+      - name: Compare both revisions on one logical CPU
+        if: matrix.suite == 'verify' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+        working-directory: protocol
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -z "$BASE_SHA" || "$BASE_SHA" == 0000000000000000000000000000000000000000 ]]; then
+            BASE_SHA=$(git rev-parse HEAD^)
+          fi
+          bench/compare.sh "$BASE_SHA" | tee build/paired.txt
+          echo '### Same-runner comparison (51 alternating pairs)' >> "$GITHUB_STEP_SUMMARY"
+          sed 's/^/    /' build/paired.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        if: matrix.suite == 'verify' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+        with:
+          name: paired-timings
+          path: protocol/build/paired.txt
+          if-no-files-found: error
       - name: Compare timings with the last successful main push
         if: matrix.suite == 'verify'
         working-directory: protocol

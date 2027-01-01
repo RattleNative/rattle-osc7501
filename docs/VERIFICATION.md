@@ -356,7 +356,21 @@ The ARM64 job compares only with the previous successful main push's
 first argument to `tests/portable.sh` to repeat the comparison locally
 on a matching host and toolchain.
 
-For a paired comparison on Linux, build `bench/run.sh 1000` and
+On a main push or pull request, the native verify job also uploads
+`paired-timings`. It builds the previous main commit or PR base against
+the same benchmark sources and toolchain as the candidate. Both binaries
+run on one logical CPU. For manual main runs the baseline is the first
+parent. Timing changes are informational. A build failure, invalid output
+or mismatched checksum fails verification.
+
+Run `bench/compare.sh 635948e` from a clean checkout on Linux to repeat
+this check against a specific revision. The script selects the first CPU
+in its affinity mask. To select a particular available CPU and change
+the pair count, run `taskset -c 14 bench/compare.sh 635948e --pairs 21`.
+The baseline must be available in local Git history and support the
+current benchmark API.
+
+To compare binaries you built separately, run `bench/run.sh 1000` and
 `bench/borrowed/run.sh 1000` at each revision. Save both executables
 outside the Bazel output tree before changing revisions. For example,
 after building the first revision, run
