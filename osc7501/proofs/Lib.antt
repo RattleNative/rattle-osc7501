@@ -22,11 +22,13 @@ from native.List use length-take_of_le, replicate
 from std.List use zip_with
 from Rattle.osc7501.crate.needs use lanes-find-returns-goal, lanes-find-returns-clause-step-goal
 from Rattle.osc7501.crate.needs use lanes-printable8-returns-goal, text-short_ascii-returns-then-printable8-goal
+from Rattle.osc7501.crate.needs use lanes-compact32-returns-goal
+from native.List use get_or-drop, get_or-take, get_or-append, get_or-append_right
 from Rattle.osc7501.crate.needs use lanes-find8-returns-goal, lanes-find8-returns-clause-step-goal
-from Rattle.osc7501.crate.needs use base64-block-check_quartet-requires-clause-packed-goal
-from Rattle.osc7501.crate.needs use base64-block-check_quartet-2-requires-clause-packed-goal
-from Rattle.osc7501.crate.needs use base64-block-check_quartet-4-requires-clause-packed-goal
-from Rattle.osc7501.crate.needs use base64-recover-block-second-requires-clause-packed-goal
+from Rattle.osc7501.crate.needs use base64-check_block-check_quartet-requires-clause-packed-goal
+from Rattle.osc7501.crate.needs use base64-check_block-check_quartet-2-requires-clause-packed-goal
+from Rattle.osc7501.crate.needs use base64-check_block-check_quartet-4-requires-clause-packed-goal
+from Rattle.osc7501.crate.needs use base64-recover-check_block-2-requires-clause-packed-goal
 from Rattle.osc7501.crate.needs use lanes-pack-returns-goal, lanes-pack32-returns-goal
 use Rattle.osc7501.specs.Packing as pack
 from native.List use get_or-map_same, get_or
@@ -167,16 +169,16 @@ lanes-pack32-returns known i below =
     cc only (calc, same, ix, lane, known.to_array.ensures.value, known.from_array.ensures.value,
         known.from_le_bytes-x.ensures.value i below, known.to_le_bytes.ensures.value i below)
 
-pub base64-block-check_quartet-requires-clause-packed {𝓁} : base64-block-check_quartet-requires-clause-packed-goal {𝓁}
-base64-block-check_quartet-requires-clause-packed known =
+pub base64-check_block-check_quartet-requires-clause-packed {𝓁} : base64-check_block-check_quartet-requires-clause-packed-goal {𝓁}
+base64-check_block-check_quartet-requires-clause-packed known =
     grind (known.requires.packed 0 omega, drop-drop, length-drop, take_of_length-le)
 
-pub base64-block-check_quartet-2-requires-clause-packed {𝓁} : base64-block-check_quartet-2-requires-clause-packed-goal {𝓁}
-base64-block-check_quartet-2-requires-clause-packed known =
+pub base64-check_block-check_quartet-2-requires-clause-packed {𝓁} : base64-check_block-check_quartet-2-requires-clause-packed-goal {𝓁}
+base64-check_block-check_quartet-2-requires-clause-packed known =
     grind (known.requires.packed 1 omega, drop-drop, length-drop, take_of_length-le)
 
-pub base64-block-check_quartet-4-requires-clause-packed {𝓁} : base64-block-check_quartet-4-requires-clause-packed-goal {𝓁}
-base64-block-check_quartet-4-requires-clause-packed known =
+pub base64-check_block-check_quartet-4-requires-clause-packed {𝓁} : base64-check_block-check_quartet-4-requires-clause-packed-goal {𝓁}
+base64-check_block-check_quartet-4-requires-clause-packed known =
     grind (known.requires.packed 3 omega, drop-drop, length-drop, take_of_length-le)
 
 pub lanes-find-returns-clause-step {𝓁} : lanes-find-returns-clause-step-goal {𝓁}
@@ -193,8 +195,8 @@ pub parser-collect-returns-then-is_empty {𝓁} : parser-collect-returns-then-is
 parser-collect-returns-then-is_empty known =
     grind (next_pair known.loop-rest.rest.now (s.view known.loop-rest.raw))
 
-pub base64-recover-block-second-requires-clause-packed {𝓁} : base64-recover-block-second-requires-clause-packed-goal {𝓁}
-base64-recover-block-second-requires-clause-packed known i below =
+pub base64-recover-check_block-2-requires-clause-packed {𝓁} : base64-recover-check_block-2-requires-clause-packed-goal {𝓁}
+base64-recover-check_block-2-requires-clause-packed known i below =
     grind (known.pack32-packed.ensures.value (4 + i) (omega only (below)), drop-drop)
 
 pub lanes-printable8-returns {𝓁} : lanes-printable8-returns-goal {𝓁}
@@ -205,3 +207,7 @@ pub text-short_ascii-returns-then-printable8 {𝓁} : text-short_ascii-returns-t
 text-short_ascii-returns-then-printable8 known =
     let xs = known.args.bytes.now in
     grind (ascii_cover (length xs - 8) xs, take_of_length-le, length-drop)
+
+pub lanes-compact32-returns {𝓁} : lanes-compact32-returns-goal {𝓁}
+lanes-compact32-returns known =
+    grind (get_or-drop, get_or-take, get_or-append, get_or-append_right, length-take_of_le, length-drop)

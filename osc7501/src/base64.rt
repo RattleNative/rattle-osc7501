@@ -185,11 +185,11 @@ fn check_quartet(input: &[u8], _ds: &[u8], _packet: &[u8])
 }
 
 #[inline(always)]
-fn block(input: &[u8], ds: [u8; 16], packed: [u8; 16]) -> [u8; 12]
+fn check_block(input: &[u8], ds: [u8; 16], packed: [u8; 16])
     requires { 16 ≤ length input.now }
     requires packed { (i : ℕ) → i < 4 → take 4 (drop (4 * i) packed) ≡ specs.packing.bytes (take 4 (drop (4 * i) ds)) }
     requires lanes { ds ≡ specs.lanes.digits (take 16 input.now) }
-    ensures { specs.base64.recover input.now ≡ cond (specs.lanes.valid ds) (specs.base64.prefix result (specs.base64.recover (drop 16 input.now))) None }
+    ensures { specs.base64.recover input.now ≡ cond (specs.lanes.valid ds) (specs.base64.prefix (specs.packing.compact packed) (specs.base64.recover (drop 16 input.now))) None }
 {
     let (p0, words) = packed.split_at(4);
     let (p1, words) = words.split_at(4);
@@ -203,7 +203,6 @@ fn block(input: &[u8], ds: [u8; 16], packed: [u8; 16]) -> [u8; 12]
     let (d2, d3) = digits.split_at(4);
     check_quartet(rest, d2, p2);
     check_quartet(rest.split_at(4).1, d3, p3);
-    crate::lanes::compact(&packed)
 }
 
 #[inline(always)]
@@ -243,8 +242,8 @@ pub(crate) fn recover(input: &[u8], size: usize) -> Option<Vec<u8>>
     if input.len() <= 4 { return small(input); }
     let mut out = Vec::with_capacity(size);
     let mut rest = input;
-    // Check the whole vector once. Both packed halves use the same
-    // byte shuffle as the remaining four-quartet block.
+    // Prove each half against the scalar decoder, then validate the whole
+    // vector and shuffle its eight words into one 24-byte payload.
     while rest.len() >= 32 {
         let wide = crate::lanes::digits32(rest);
         let (lo, hi) = wide.split_at(16);
@@ -258,22 +257,19 @@ pub(crate) fn recover(input: &[u8], size: usize) -> Option<Vec<u8>>
         let mut q = [0; 16];
         p.copy_from_slice(low);
         q.copy_from_slice(high);
-        let first = block(rest, a, p);
+        check_block(rest, a, p);
         let next = rest.split_at(16).1;
-        let second = block(next, b, q);
+        check_block(next, b, q);
         if !crate::lanes::valid32(&wide) { return None; }
-        let mut bytes = [0; 24];
-        let (left, right) = bytes.split_at_mut(12);
-        left.copy_from_slice(&first);
-        right.copy_from_slice(&second);
-        extend(&mut out, &bytes);
+        extend(&mut out, &crate::lanes::compact32(&p, &q));
         rest = next.split_at(16).1;
     }
     while rest.len() >= 16 {
         let ds = crate::lanes::digits(rest);
-        let bytes = block(rest, ds, crate::lanes::pack(&ds));
+        let packed = crate::lanes::pack(&ds);
+        check_block(rest, ds, packed);
         if !crate::lanes::valid(&ds) { return None; }
-        extend(&mut out, &bytes);
+        extend(&mut out, &crate::lanes::compact(&packed));
         rest = rest.split_at(16).1;
     }
     while let Some((&w, after_w)) = rest.split_first() {

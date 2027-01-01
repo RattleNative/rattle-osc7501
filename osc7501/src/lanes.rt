@@ -133,3 +133,17 @@ pub(crate) fn printable8(input: &[u8]) -> bool
     // Unsigned lane subtraction puts bytes below space above the valid range.
     (bytes - u8x8::splat(32)).simd_lt(u8x8::splat(95)).all()
 }
+
+#[inline(always)]
+pub(crate) fn compact32(first: &[u8; 16], second: &[u8; 16]) -> [u8; 24]
+    ensures { result ≡ specs.packing.compact first.now ++ specs.packing.compact second.now }
+{
+    let shuffled = simd_swizzle!(
+        u8x16::from_array(*first), u8x16::from_array(*second),
+        [2, 1, 0, 6, 5, 4, 10, 9, 8, 14, 13, 12,
+         18, 17, 16, 22, 21, 20, 26, 25, 24, 30, 29, 28, 0, 0, 0, 0, 0, 0, 0, 0]
+    ).to_array();
+    let mut out = [0; 24];
+    out.copy_from_slice(shuffled.split_at(24).0);
+    out
+}
