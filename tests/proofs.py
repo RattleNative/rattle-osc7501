@@ -59,6 +59,8 @@ def mutations():
     reject("src/scan.rt", "self.wire_len = len;", "self.wire_len = 0;",
            "`scan-impl-Scanner-step` has goals")
     reject("src/store.rt", "self.window.tags.push(tag);", "", "`store-impl-Store-put` has goals")
+    reject("src/records.rt", "bytes.len().saturating_sub(3)", "bytes.len().saturating_sub(2)",
+           "`records-tag` has goals")
     reject("src/records.rt", "if !contains(tags, needle)", "if contains(tags, needle)",
            "`records-indexed` has goals")
     reject("src/store.rt", "self.window.head += 1;", "", "`store-impl-Store-put` has goals")
