@@ -116,7 +116,7 @@ pub(crate) struct Raw<'a> {
 
 // Equality to a literal proves the entire key is lowercase and nonempty.
 // Unrecognized keys only need the protocol length check.
-fn is_key(k: &[u8], name: &[u8]) -> bool
+pub(crate) fn matches_literal(k: &[u8], name: &[u8]) -> bool
     ensures { result ≡ specs.tokens.same k.now name.now }
     ensures exact { result ≡ true → k.now ≡ name.now }
 {
@@ -135,34 +135,34 @@ fn apply<'a>(raw: &mut Raw<'a>, pair: &'a [u8], key_width: usize) -> Result<(), 
     let k = trim(k);
     if k.len() > 16 { return Err(Error::Limit); }
     let v = trim(v);
-    if is_key(k, b"id") {
+    if matches_literal(k, b"id") {
         if !valid_id(v) { return Err(Error::Id); }
         raw.id = v;
         return Ok(());
     }
-    if is_key(k, b"state") {
+    if matches_literal(k, b"state") {
         if value(v) { raw.state = v; }
         return Ok(());
     }
-    if is_key(k, b"kind") {
+    if matches_literal(k, b"kind") {
         if value(v) { raw.kind = v; }
         return Ok(());
     }
-    if is_key(k, b"progress") {
+    if matches_literal(k, b"progress") {
         if value(v) { raw.progress = v; }
         return Ok(());
     }
-    if is_key(k, b"app") {
+    if matches_literal(k, b"app") {
         if v.len() > 32 { return Err(Error::Limit); }
         if value(v) { raw.app = v; }
         return Ok(());
     }
-    if is_key(k, b"title") {
+    if matches_literal(k, b"title") {
         if v.len() > 256 { return Err(Error::Limit); }
         if value(v) { raw.title = v; }
         return Ok(());
     }
-    if is_key(k, b"msg") {
+    if matches_literal(k, b"msg") {
         if v.len() > 2732 { return Err(Error::Limit); }
         if value(v) { raw.msg = v; }
     }

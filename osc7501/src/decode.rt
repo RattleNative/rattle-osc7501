@@ -1,6 +1,7 @@
 //! Apply size checks to every occurrence before resolving repeated keys.
 use crate::model::*;
 use crate::wire::trim;
+use crate::parser::matches_literal;
 use crate::{percent, text, valid_app};
 use crate::caps::capabilities;
 
@@ -67,6 +68,22 @@ fn decoded(s: &[u8], limit: usize, error: Error) -> Result<Option<String>, Error
 fn report(body: &[u8]) -> Result<MessageRef<'_>, Error>
     ensures { specs.owned_result result ≡ specs.decode_report body.now }
 {
+    // The longest state token is seven bytes. Only an exact, single
+    // canonical field can skip general collection and text decoding.
+    if body.len() <= 13 {
+        let state = if matches_literal(body, b"state=idle") { Some(State::Idle) }
+            else if matches_literal(body, b"state=working") { Some(State::Working) }
+            else if matches_literal(body, b"state=done") { Some(State::Done) }
+            else if matches_literal(body, b"state=blocked") { Some(State::Blocked) }
+            else if matches_literal(body, b"state=error") { Some(State::Error) }
+            else { None };
+        if let Some(state) = state {
+            return Ok(MessageRef::Report(ReportRef {
+                state, id: None, kind: None, progress: None,
+                app: None, title: None, msg: None,
+            }));
+        }
+    }
     let mut raw = crate::parser::empty();
     crate::parser::collect(body, &mut raw)?;
     let id = identifier(raw.id)?;

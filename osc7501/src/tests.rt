@@ -1174,3 +1174,29 @@ fn trim_only_removes_horizontal_whitespace_at_edges()
         }
     }
 }
+
+#[test]
+#[partial]
+fn canonical_state_only_and_near_matches()
+{
+    for state in [State::Idle, State::Working, State::Done, State::Blocked, State::Error] {
+        for end in [Terminator::Bel, Terminator::St] {
+            let expected = Message::Report(Report::new(state));
+            let frame = encode(&expected, end).unwrap();
+            assert_eq!(decode(&frame, Direction::ToTerminal).unwrap(), (Message::Report(Report::new(state)), end));
+            let (view, term) = crate::decode_ref(&frame, Direction::ToTerminal).unwrap();
+            assert_eq!((view.into_owned(), term), (expected, end));
+            assert_eq!(decode(&frame, Direction::ToProgram), Err(Error::Framing));
+            let mut body = b"state=".to_vec();
+            body.extend_from_slice(state.name().as_bytes());
+            body.push(b'x');
+            assert_eq!(decode_body(&body, end, Direction::ToTerminal), Err(Error::State));
+            body.pop();
+            body.extend_from_slice(b" :id=x");
+            let mut report = Report::new(state);
+            report.id = Some("x".to_string());
+            assert_eq!(decode_body(&body, end, Direction::ToTerminal), Ok(Message::Report(report)));
+        }
+    }
+    assert_eq!(decode_body(b"state=clear", Terminator::Bel, Direction::ToTerminal), Ok(Message::Clear(None)));
+}

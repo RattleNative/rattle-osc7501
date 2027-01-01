@@ -15,6 +15,9 @@ pub mod StoreOrder
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.osc7501.crate.needs use decode-report-returns-in-Some-goal
+from Rattle.osc7501.types use model-State as State, Idle, Working, Done, Blocked, Error, Report as MakeReport
+from RattleGenerated.Prelude use Ok
 from Rattle.osc7501.crate.needs use parser-collect-returns-then-is_empty-goal
 from RattleGenerated.Prelude use Bool, ltb, cond, ◌≤◌
 from Rattle.core.specs.Numbers.Simd use leading_unset, any
@@ -211,3 +214,16 @@ text-short_ascii-returns-then-printable8 known =
 pub lanes-compact32-returns {𝓁} : lanes-compact32-returns-goal {𝓁}
 lanes-compact32-returns known =
     grind (get_or-drop, get_or-take, get_or-append, get_or-append_right, length-take_of_le, length-drop)
+
+-- A canonical state field alone produces a report with all optional slots absent.
+state_only : (st : State) →
+    s.decode_report ([ 115, 116, 97, 116, 101, 61 ] ++ tok.state st) ≡ Ok (MakeReport (s.new_report st))
+state_only Idle = refl
+state_only Working = refl
+state_only Done = refl
+state_only Blocked = refl
+state_only Error = refl
+
+pub decode-report-returns-in-Some {𝓁} : decode-report-returns-in-Some-goal {𝓁}
+decode-report-returns-in-Some known =
+    grind (state_only Idle, state_only Working, state_only Done, state_only Blocked, state_only Error)
