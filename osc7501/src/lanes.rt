@@ -57,6 +57,17 @@ pub(crate) fn find(input: &[u8], sep: u8) -> usize
 }
 
 #[inline(always)]
+pub(crate) fn find8(input: &[u8], sep: u8) -> usize
+    requires { 8 ≤ length input.now }
+    ensures { result ≡ specs.first (take 8 input.now) sep 0 }
+    ensures bound { result ≤ 8 }
+    ensures step { specs.first input.now sep 0 ≡ cond (ltb result 8) result (8 + specs.first (drop 8 input.now) sep 0) }
+{
+    let block = u8x8::from_slice(input);
+    block.simd_eq(u8x8::splat(sep)).first_set().unwrap_or(8)
+}
+
+#[inline(always)]
 pub(crate) fn compact(words: &[u8; 16]) -> [u8; 12]
     ensures { result ≡ specs.packing.compact words.now }
 {

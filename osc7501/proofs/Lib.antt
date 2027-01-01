@@ -21,6 +21,7 @@ from Rattle.core.specs.Numbers.Simd use leading_unset, any
 from native.List use length-take_of_le, replicate
 from std.List use zip_with
 from Rattle.osc7501.crate.needs use lanes-find-returns-goal, lanes-find-returns-clause-step-goal
+from Rattle.osc7501.crate.needs use lanes-find8-returns-goal, lanes-find8-returns-clause-step-goal
 from Rattle.osc7501.crate.needs use base64-block-check_quartet-requires-clause-packed-goal
 from Rattle.osc7501.crate.needs use base64-block-check_quartet-2-requires-clause-packed-goal
 from Rattle.osc7501.crate.needs use base64-block-check_quartet-4-requires-clause-packed-goal
@@ -106,14 +107,19 @@ lanes-find-returns known =
     let xs = take 16 known.args.input.now in
     grind (first_hits known.args.sep xs, absent_hits known.args.sep xs, length-take_of_le 16 known.args.input.now)
 
+pub lanes-find8-returns {𝓁} : lanes-find8-returns-goal {𝓁}
+lanes-find8-returns known =
+    let xs = take 8 known.args.input.now in
+    grind (first_hits known.args.sep xs, absent_hits known.args.sep xs, length-take_of_le 8 known.args.input.now)
+
 pub first_chunk : (sep : ℕ) (xs ys : List ℕ) → s.first (xs ++ ys) sep 0 ≡
     cond (ltb (s.first xs sep 0) (length xs)) (s.first xs sep 0) (length xs + s.first ys sep 0)
 first_chunk sep [] ys = grind
 first_chunk sep (x ∷ xs) ys = grind (first_chunk sep xs ys, first_plus sep xs 0, first_plus sep (xs ++ ys) 0)
 
-pub head16 : (sep : ℕ) (xs : List ℕ) → 16 ≤ length xs → s.first xs sep 0 ≡
-    cond (ltb (s.first (take 16 xs) sep 0) 16) (s.first (take 16 xs) sep 0) (16 + s.first (drop 16 xs) sep 0)
-head16 sep xs h = grind (first_chunk sep (take 16 xs) (drop 16 xs), take-append-drop 16 xs, length-take_of_le 16 xs h)
+pub head_chunk : (n : ℕ) (sep : ℕ) (xs : List ℕ) → n ≤ length xs → s.first xs sep 0 ≡
+    cond (ltb (s.first (take n xs) sep 0) n) (s.first (take n xs) sep 0) (n + s.first (drop n xs) sep 0)
+head_chunk n sep xs h = grind (first_chunk sep (take n xs) (drop n xs), take-append-drop n xs, length-take_of_le n xs h)
 
 -- An equals sign found after the colon belongs to a later field.
 pub key_bound : (n : ℕ) (xs : List ℕ) → s.first (take n xs) 61 0 ≡
@@ -150,7 +156,12 @@ base64-block-check_quartet-4-requires-clause-packed known =
 pub lanes-find-returns-clause-step {𝓁} : lanes-find-returns-clause-step-goal {𝓁}
 lanes-find-returns-clause-step known =
     let xs = take 16 known.args.input.now in
-    grind (first_hits known.args.sep xs, absent_hits known.args.sep xs, length-take_of_le 16 known.args.input.now, head16 known.args.sep known.args.input.now)
+    grind (first_hits known.args.sep xs, absent_hits known.args.sep xs, length-take_of_le 16 known.args.input.now, head_chunk 16 known.args.sep known.args.input.now)
+
+pub lanes-find8-returns-clause-step {𝓁} : lanes-find8-returns-clause-step-goal {𝓁}
+lanes-find8-returns-clause-step known =
+    let xs = take 8 known.args.input.now in
+    grind (first_hits known.args.sep xs, absent_hits known.args.sep xs, length-take_of_le 8 known.args.input.now, head_chunk 8 known.args.sep known.args.input.now)
 
 pub parser-collect-returns-then-is_empty {𝓁} : parser-collect-returns-then-is_empty-goal {𝓁}
 parser-collect-returns-then-is_empty known =

@@ -216,6 +216,13 @@ fn offsets(input: &[u8]) -> (usize, usize)
         if equal < 16 { return (end, equal.min(end)); }
         return (end, first(input.split_at(end).0, b'='));
     }
+    if input.len() >= 8 {
+        let colon = crate::lanes::find8(input, b':');
+        let key = crate::lanes::find8(input, b'=');
+        let end = if colon < 8 { colon } else { 8 + first(input.split_at(8).1, b':') };
+        if key < 8 { return (end, key.min(end)); }
+        return (end, first(input.split_at(end).0, b'='));
+    }
     let end = first(input, b':');
     (end, first(input.split_at(end).0, b'='))
 }

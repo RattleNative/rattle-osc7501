@@ -974,6 +974,13 @@ fn first_delimiter_in_each_lane()
 {
     for sep in [b':', b'=', 0, 255] {
         let mut bytes = [b'x'; 17];
+        bytes[8] = sep;
+        assert_eq!(crate::lanes::find8(&bytes, sep), 8);
+        for i in (0..8).rev() {
+            bytes[i] = sep;
+            assert_eq!(crate::lanes::find8(&bytes, sep), i);
+        }
+        let mut bytes = [b'x'; 17];
         bytes[16] = sep;
         assert_eq!(crate::lanes::find(&bytes, sep), 16);
         for i in (0..16).rev() {
@@ -1008,5 +1015,24 @@ fn equals_search_is_bounded_by_the_current_pair()
         } else {
             assert_eq!(collect(&unknown).unwrap().state, b"idle");
         }
+    }
+}
+
+#[test]
+#[partial]
+fn short_pairs_at_vector_boundaries()
+{
+    for len in 7..=17 {
+        for pos in 0..len {
+            let mut body = vec![b'x'; len];
+            body[pos] = b':';
+            if pos + 5 <= len {
+                body[pos + 1..pos + 5].copy_from_slice(b"app=");
+                assert_eq!(crate::parser::collect(&body).unwrap().app, &body[pos + 5..]);
+            }
+        }
+        let mut body = vec![b' '; len - 5];
+        body.extend_from_slice(b"app=x");
+        assert_eq!(crate::parser::collect(&body).unwrap().app, b"x");
     }
 }
