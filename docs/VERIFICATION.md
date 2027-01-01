@@ -351,10 +351,14 @@ two local builds, run `python3 bench/track.py --save before.json` on the
 first build and `python3 bench/track.py --baseline before.json --save after.json`
 after rebuilding the three native executables.
 
-The ARM64 job compares only with the previous successful main push's
-`arm64-rust-timings` artifact. Pass a previous portable run's JSON as the
-first argument to `tests/portable.sh` to repeat the comparison locally
-on a matching host and toolchain.
+The ARM64 job records historical timings in `arm64-rust-timings` and
+a separate same-runner comparison in `arm64-rust-paired-timings`.
+Use the paired results to assess changes because runner speed can vary.
+Run `RUSTUP_TOOLCHAIN=nightly-2026-08-15 tests/portable.sh '' HEAD^`
+on Linux to compare against the parent with the current benchmark sources.
+Replace the empty first argument with a previous portable run's JSON
+to include the historical comparison. Both paired jobs use the same
+CPU affinity, alternating order, checksum checks and warning thresholds.
 
 On a main push or pull request, the native verify job also uploads
 `paired-timings`. It builds the previous main commit or PR base against

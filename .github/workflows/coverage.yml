@@ -39,6 +39,8 @@ jobs:
       RUSTUP_TOOLCHAIN: nightly-2026-08-15
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - name: Check the ARM64 host and install portable SIMD support
         run: |
           test "$(uname -m)" = aarch64
@@ -56,13 +58,23 @@ jobs:
             echo "No prior ARM64 timing artifact available" >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Exercise the SIMD source on ARM64 with Rust
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -o pipefail
-          tests/portable.sh "${ARM_BASELINE:-}" | tee build-arm64.log
+          if [[ "$BASE_SHA" == 0000000000000000000000000000000000000000 ]]; then
+            BASE_SHA=$(git rev-parse HEAD^)
+          fi
+          tests/portable.sh "${ARM_BASELINE:-}" "$BASE_SHA" --github | tee build-arm64.log
           echo '## ARM64 Linux, Rust portable SIMD' >> "$GITHUB_STEP_SUMMARY"
           sed -n '/^### Native benchmarks/,$p' build-arm64.log >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v6
         with:
           name: arm64-rust-timings
           path: build/portable/timings.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        with:
+          name: arm64-rust-paired-timings
+          path: build/portable/paired.txt
           if-no-files-found: error
