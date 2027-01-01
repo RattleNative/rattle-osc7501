@@ -110,6 +110,7 @@ def mutations():
            "`encode-encode` has goals")
     reject("proofs/Roundtrip.antt", "Ok (MakeReport r, end))", "Ok (MakeReport r, St))",
            "public_roundtrip r end h")
+    reject("src/wire.rt", "first > b' '", "first >= b' '", "`wire-trim` has goals")
     reject("src/wire.rt", "saturating_sub(2)", "saturating_sub(3)", "`wire-unframe` has goals")
     reject("src/wire.rt", "b\":title=\"", "b\":msg=\"", "`wire-title` has goals")
     reject("specs/Wire.antt", "eqb b 105", "eqb b 106", "collect_id (Some xs)")
