@@ -1200,3 +1200,20 @@ fn canonical_state_only_and_near_matches()
     }
     assert_eq!(decode_body(b"state=clear", Terminator::Bel, Direction::ToTerminal), Ok(Message::Clear(None)));
 }
+
+#[test]
+#[partial]
+fn store_tags_match_the_full_recurrence()
+{
+    assert_eq!(crate::records::tag(&None), 0);
+    let mut id = String::new();
+    let mut expected = 0u32;
+    for n in 0..=128 {
+        assert_eq!(crate::records::tag(&Some(id.clone())), expected);
+        let byte = b'a' + (n % 26) as u8;
+        id.push(byte as char);
+        expected = (expected % 65536) * 256 + byte as u32;
+    }
+    assert_eq!(crate::records::tag(&Some("a/job".to_string())),
+        crate::records::tag(&Some("other/job".to_string())));
+}

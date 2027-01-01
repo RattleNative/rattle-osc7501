@@ -1,6 +1,6 @@
 from Rattle.osc7501.types use model-Report as Row
-from RattleGenerated.Prelude use None, ◌+◌, drop
-from Rattle.osc7501.specs.Store use tags_len, tags_append, tags_take, tags_drop
+from RattleGenerated.Prelude use ◌*◌, ◌%◌, None, ◌+◌, drop
+from Rattle.osc7501.specs.Store use suffix, tags_len, tags_append, tags_take, tags_drop
 from Prim.Native.Nat use zero, suc, ◌-◌
 from RattleGenerated.Prelude use ℕ, List, true, false, ◌≡◌, ◌∷◌, take, eqb, [], refl, ◌++◌, length
 use Rattle.osc7501.specs as s
@@ -148,7 +148,19 @@ pub ascii_cover : (n : ℕ) (xs : List ℕ) → n ≤ 8 →
 ascii_cover n xs bound left right =
     grind (printable_parts n (take 8 xs), printable_parts n xs, take-take)
 
-pub ruleset default_tactic = (auto, ascii_line, ascii_intact, take_of_length-le, key_bound, packed_join, check, check32, partition, extend_prefix, first_block, wide_block, correct, drop-take, take-take, map-take, map-drop, skip_block, next_pair, missing, tags_len, tags_append, tags_take, tags_drop, same_bytes, drop_of_length-le, drop-append_of_le, drop-drop, drop-set_of_lt, length-drop, different_last, same_path, no_marker, normalize_append, octets_append, length-append, test_in, rejected_utf8, append-nil, append_assoc, strip_pad, strip_symbol, trim_space, trim_keep)
+suffix_drop : (n k : ℕ) (xs : List ℕ) → k + 3 ≤ length xs → suffix n xs ≡ suffix 0 (drop k xs)
+suffix_drop zero zero xs h = refl
+suffix_drop (suc n) zero [] h = grind
+suffix_drop (suc n) zero (x ∷ []) h = grind
+suffix_drop (suc n) zero (x ∷ y ∷ []) h = grind
+suffix_drop (suc n) zero (x ∷ y ∷ z ∷ xs) h = grind
+suffix_drop n (suc k) [] h = grind
+suffix_drop n (suc k) (x ∷ xs) h = suffix_drop ((n % 65536) * 256 + x) k xs (grind)
+
+pub tag_tail : (xs : List ℕ) → suffix 0 (drop (length xs - 3) xs) ≡ suffix 0 xs
+tag_tail xs = grind (suffix_drop 0 (length xs - 3) xs)
+
+pub ruleset default_tactic = (auto, tag_tail, ascii_line, ascii_intact, take_of_length-le, key_bound, packed_join, check, check32, partition, extend_prefix, first_block, wide_block, correct, drop-take, take-take, map-take, map-drop, skip_block, next_pair, missing, tags_len, tags_append, tags_take, tags_drop, same_bytes, drop_of_length-le, drop-append_of_le, drop-drop, drop-set_of_lt, length-drop, different_last, same_path, no_marker, normalize_append, octets_append, length-append, test_in, rejected_utf8, append-nil, append_assoc, strip_pad, strip_symbol, trim_space, trim_keep)
 
 pub lanes-pack-returns {𝓁} : lanes-pack-returns-goal {𝓁}
 lanes-pack-returns known i below =

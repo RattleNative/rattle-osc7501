@@ -95,11 +95,15 @@ pub(crate) fn resolve<'a>(rows: &'a [Report], id: &[u8]) -> Option<&'a str>
 pub(crate) fn tag(id: &Option<String>) -> u32
     ensures { result ≡ specs.store.suffix 0 (specs.store.address id.now) }
 {
-    let mut code = 0u32;
-    for &b in address(id) {
-        code = (code % 65536) * 256 + b as u32;
-    }
-    code
+    // Each step retains only the previous two bytes. Earlier bytes
+    // cannot contribute once the next three have been read.
+    let bytes = address(id);
+    let tail = bytes.split_at(bytes.len().saturating_sub(3)).1;
+    let Some((&a, rest)) = tail.split_first() else { return 0; };
+    let Some((&b, rest)) = rest.split_first() else { return a as u32; };
+    let pair = a as u32 * 256 + b as u32;
+    let Some((&c, _)) = rest.split_first() else { return pair; };
+    pair * 256 + c as u32
 }
 
 pub(crate) fn index(rows: &[Report]) -> Vec<u32>
